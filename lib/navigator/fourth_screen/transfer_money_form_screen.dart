@@ -4,10 +4,10 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/fourth_screen/otp_confirm_screen.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
 import 'package:app_do_an/navigator/model/bank_catalog.dart';
-import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 class TransferMoneyFormScreen extends StatefulWidget {
   final PaymentAccount account;
@@ -20,7 +20,8 @@ class TransferMoneyFormScreen extends StatefulWidget {
   });
 
   @override
-  State<TransferMoneyFormScreen> createState() => _TransferMoneyFormScreenState();
+  State<TransferMoneyFormScreen> createState() =>
+      _TransferMoneyFormScreenState();
 }
 
 class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
@@ -28,6 +29,8 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
   final TextEditingController _noteController = TextEditingController();
 
   int _walletBalance = 0;
+  bool _balanceLoaded = false;
+  String? _walletCode;
   bool _isLoading = false;
 
   bool get _isInternalAnPay =>
@@ -39,10 +42,13 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
   // Same Vietnamese phone formats supported by TransferRecipientResolver.java.
   bool get _isPhoneRecipient {
     if (!_isInternalAnPay) return false;
-    final compact = widget.account.accountNumber
-        .replaceAll(RegExp(r'[\s().-]'), '');
-    return RegExp(r'^(?:0[0-9]{9}|(?:\+84|84|0084)[0-9]{9})$')
-        .hasMatch(compact);
+    final compact = widget.account.accountNumber.replaceAll(
+      RegExp(r'[\s().-]'),
+      '',
+    );
+    return RegExp(
+      r'^(?:0[0-9]{9}|(?:\+84|84|0084)[0-9]{9})$',
+    ).hasMatch(compact);
   }
 
   BankOption? get _bank =>
@@ -53,7 +59,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
   @override
   void initState() {
     super.initState();
-    _loadBalance();
+    if (!widget.account.isService) _loadBalance();
     if (widget.presetAmount != null) {
       _amountController.text = widget.presetAmount.toString();
     }
@@ -79,12 +85,12 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
       if (!mounted) return;
       setState(() {
         _walletBalance = (wallet['availableBalance'] as num?)?.toInt() ?? 0;
+        _balanceLoaded = wallet['availableBalance'] is num;
+        _walletCode = wallet['walletCode']?.toString();
       });
-      AppLogger.success(
-        'TRANSFER_UI',
-        'Wallet balance loaded',
-        {'availableBalance': _walletBalance},
-      );
+      AppLogger.success('TRANSFER_UI', 'Wallet balance loaded', {
+        'availableBalance': _walletBalance,
+      });
     } on ApiException catch (e, stackTrace) {
       AppLogger.error(
         'TRANSFER_UI',
@@ -100,6 +106,10 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
     final digits = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(digits) ?? 0;
   }
+
+  String get _recipientReference => _isExternalBank
+      ? '${widget.account.provider} • ${_maskAccount(widget.account.accountNumber)}'
+      : '${_isPhoneRecipient ? 'Số điện thoại' : 'Ví AnPay'} • ${widget.account.accountNumber}';
 
   Future<void> _prepareTransfer() async {
     final amount = _parseAmount();
@@ -157,11 +167,33 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final note = _noteController.text.trim();
+      final confirmed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => WalletTransactionReview(
+            title: _isExternalBank
+                ? 'Xác nhận chuyển khoản'
+                : 'Xác nhận chuyển tiền',
+            heading: 'Kiểm tra thông tin',
+            details: [
+              ('Người nhận', widget.account.name),
+              ('Tài khoản nhận', _recipientReference),
+              ('Số tiền chuyển', formatWalletAmount(amount)),
+              if (note.isNotEmpty) ('Nội dung', note),
+              ('Nguồn tiền', 'Ví AnPay'),
+            ],
+            notice: _isExternalBank
+                ? 'Đây là chuyển khoản mô phỏng. Ngân hàng không nhận tiền thật.'
+                : 'Kiểm tra người nhận và số tiền trước khi xác thực giao dịch.',
+          ),
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       if (_isExternalBank) {
-        if(!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
+        if (!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
         await _prepareExternal(amount);
       } else {
-        if(!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
+        if (!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
         await _prepareInternal(amount);
       }
     } on ApiException catch (e, stackTrace) {
@@ -187,14 +219,10 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
   }
 
   Future<void> _prepareInternal(int amount) async {
-    AppLogger.repo(
-      'TRANSFER_UI',
-      'Preparing internal AnPay transfer',
-      {
-        'amount': amount,
-        'recipient': AppLogger.mask(widget.account.accountNumber),
-      },
-    );
+    AppLogger.repo('TRANSFER_UI', 'Preparing internal AnPay transfer', {
+      'amount': amount,
+      'recipient': AppLogger.mask(widget.account.accountNumber),
+    });
 
     final prepared = await AppServices.transfer.prepare(
       walletCode: _isPhoneRecipient ? null : widget.account.accountNumber,
@@ -206,10 +234,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
     AppLogger.success(
       'TRANSFER_UI',
       'Internal transfer prepared; opening OTP screen',
-      {
-        'transactionId':
-            AppLogger.mask(prepared['transactionId']?.toString()),
-      },
+      {'transactionId': AppLogger.mask(prepared['transactionId']?.toString())},
     );
 
     if (!mounted) return;
@@ -220,13 +245,13 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
           transferId: prepared['transactionId'].toString(),
           reference: prepared['reference']?.toString() ?? '',
           receiverName:
-              prepared['receiverDisplayName']?.toString() ?? widget.account.name,
+              prepared['receiverDisplayName']?.toString() ??
+              widget.account.name,
           receiverWalletCode:
               prepared['receiverWalletCode']?.toString() ??
-                  widget.account.accountNumber,
+              widget.account.accountNumber,
           amount: (prepared['amount'] as num?)?.toInt() ?? amount,
-          expiresAt:
-              DateTime.tryParse(prepared['expiresAt']?.toString() ?? ''),
+          expiresAt: DateTime.tryParse(prepared['expiresAt']?.toString() ?? ''),
           otpChannel: prepared['otpChannel']?.toString(),
         ),
       ),
@@ -259,8 +284,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
       'EXTERNAL_TRANSFER_UI',
       'Simulated bank transfer prepared; opening OTP screen',
       {
-        'transactionId':
-            AppLogger.mask(prepared['transactionId']?.toString()),
+        'transactionId': AppLogger.mask(prepared['transactionId']?.toString()),
         'bank': prepared['bankName']?.toString(),
         'status': prepared['status']?.toString(),
       },
@@ -277,13 +301,11 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
               prepared['accountName']?.toString() ?? widget.account.name,
           receiverWalletCode:
               prepared['accountNumberMasked']?.toString() ??
-                  _maskAccount(widget.account.accountNumber),
+              _maskAccount(widget.account.accountNumber),
           amount: (prepared['amount'] as num?)?.toInt() ?? amount,
-          expiresAt:
-              DateTime.tryParse(prepared['expiresAt']?.toString() ?? ''),
+          expiresAt: DateTime.tryParse(prepared['expiresAt']?.toString() ?? ''),
           external: true,
-          bankName:
-              prepared['bankName']?.toString() ?? widget.account.provider,
+          bankName: prepared['bankName']?.toString() ?? widget.account.provider,
           otpChannel: prepared['otpChannel']?.toString(),
         ),
       ),
@@ -298,197 +320,161 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final isFormValid = _amountController.text.isNotEmpty && !_isLoading;
+    if (widget.account.isService) {
+      final account = widget.account;
+      final detail = account.detail;
+      final amount = widget.presetAmount;
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Chi tiết dịch vụ'),
+          centerTitle: true,
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                account.name,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              WalletTransactionDetails(
+                details: [
+                  ('Nhà cung cấp', account.provider),
+                  if (detail != null && detail.isNotEmpty)
+                    ('Thông tin', detail),
+                  if (amount != null)
+                    ('Số tiền tham khảo', formatWalletAmount(amount)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Dịch vụ này chưa hỗ trợ thanh toán bằng ví. Số dư ví chưa thay đổi.',
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Quay lại'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
         title: Text(
           widget.account.isService
               ? 'Thanh toán'
               : _isExternalBank
-                  ? 'Chuyển đến ngân hàng'
-                  : 'Chuyển tiền',
+              ? 'Thông tin chuyển khoản'
+              : 'Thông tin chuyển tiền',
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 1,
       ),
-      backgroundColor: Colors.grey.shade100,
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            child: Column(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            WalletBalanceCard(
+              balance: _balanceLoaded ? _walletBalance : null,
+              walletCode: _walletCode,
+            ),
+            const SizedBox(height: 16),
+            Text('Người nhận', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: colors.surfaceContainerLowest,
+              child: ListTile(
+                leading: _recipientLogo(),
+                title: Text(widget.account.name),
+                subtitle: Text(_recipientReference),
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _amountController,
+              enabled: !_isLoading,
+              keyboardType: TextInputType.number,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Số tiền chuyển',
+                hintText: '0',
+                suffixText: '₫',
+                filled: true,
+                fillColor: colors.surfaceContainerLowest,
+                border: border,
+                enabledBorder: border,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      _recipientLogo(),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.account.name.toUpperCase(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _isExternalBank
-                                  ? '${widget.account.provider} · ${_maskAccount(widget.account.accountNumber)}'
-                                  : '${widget.account.provider} · '
-                                      '${_isPhoneRecipient ? "SĐT " : ""}'
-                                      '${widget.account.accountNumber}',
-                              style: const TextStyle(color: Colors.grey),
-                            ),
-                            if (_isExternalBank && _bankBin != null)
-                              Text(
-                                'BIN $_bankBin',
-                                style: const TextStyle(
-                                  color: Colors.deepPurple,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            if (widget.account.detail != null)
-                              Text(
-                                widget.account.detail!,
-                                style: const TextStyle(
-                                  color: Colors.deepPurple,
-                                  fontSize: 12,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                for (final amount in const [100000, 200000, 500000])
+                  ChoiceChip(
+                    selected: _parseAmount() == amount,
+                    label: Text(formatWalletAmount(amount)),
+                    onSelected: _isLoading
+                        ? null
+                        : (_) => _amountController.text = amount.toString(),
                   ),
-                ),
-                if (_isExternalBank)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    color: Colors.amber.shade50,
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.science_outlined,
-                          color: Colors.deepPurple,
-                          size: 20,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Giao dịch mô phỏng: sau khi OTP đúng, Backend sẽ trừ số dư ví AnPay và ghi sổ giao dịch. Tài khoản ngân hàng ngoài không nhận tiền thật.',
-                            style: TextStyle(
-                              color: Colors.deepPurple,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Số tiền',
-                        style: TextStyle(color: Colors.black54),
-                      ),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: TextInputType.number,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.deepPurple,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: '0',
-                          suffixText: '₫',
-                          border: InputBorder.none,
-                        ),
-                      ),
-                      const Divider(),
-                      Text(
-                        'Số dư khả dụng: ${NumberFormat.decimalPattern('vi').format(_walletBalance)} ₫',
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(16),
-                  child: TextField(
-                    controller: _noteController,
-                    decoration: const InputDecoration(
-                      hintText: 'Nội dung chuyển tiền (không bắt buộc)',
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 40),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ElevatedButton(
-                    onPressed: isFormValid ? _prepareTransfer : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurpleAccent,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 55),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : Text(
-                            _isExternalBank
-                                ? 'TIẾP TỤC MÔ PHỎNG'
-                                : 'TIẾP TỤC',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  _isExternalBank
-                      ? 'OTP được backend xác minh trước khi trừ số dư mô phỏng.'
-                      : 'OTP được backend tạo và xác minh cùng giao dịch chuyển tiền.',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
               ],
             ),
-          ),
-          if (_isLoading)
-            Container(
-              color: Colors.black.withOpacity(0.1),
-              child: const Center(child: CircularProgressIndicator()),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _noteController,
+              enabled: !_isLoading,
+              decoration: InputDecoration(
+                labelText: 'Nội dung chuyển tiền (tùy chọn)',
+                filled: true,
+                fillColor: colors.surfaceContainerLowest,
+                border: border,
+                enabledBorder: border,
+              ),
             ),
-        ],
+            if (_isExternalBank) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Giao dịch mô phỏng. Ngân hàng nhận sẽ không nhận tiền thật.',
+              ),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _amountController.text.isNotEmpty && !_isLoading
+                  ? _prepareTransfer
+                  : null,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+              child: _isLoading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Tiếp tục'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -507,10 +493,8 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
         child: Image.network(
           _bank!.logoUrl,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(
-            Icons.account_balance,
-            color: Colors.deepPurple,
-          ),
+          errorBuilder: (_, _, _) =>
+              const Icon(Icons.account_balance, color: Colors.deepPurple),
         ),
       );
     }

@@ -1,7 +1,8 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,7 +40,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _addressController.text = data['address']?.toString() ?? '';
         final gender = data['gender']?.toString() ?? '';
         _selectedGender = gender.isEmpty ? null : gender;
-        _selectedDate = DateTime.tryParse(data['dateOfBirth']?.toString() ?? '');
+        _selectedDate = DateTime.tryParse(
+          data['dateOfBirth']?.toString() ?? '',
+        );
       });
     } on ApiException catch (e) {
       _show(e.message);
@@ -71,130 +74,157 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _identifierController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final first = DateTime(1900);
+    final previous = _selectedDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate:
+          previous == null ||
+              previous.isBefore(first) ||
+              previous.isAfter(today)
+          ? DateTime(2000)
+          : previous,
+      firstDate: first,
+      lastDate: today,
+    );
+    if (mounted && picked != null) setState(() => _selectedDate = picked);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final genders = {
+      'Nam',
+      'Nữ',
+      'Khác',
+      if (_selectedGender case final gender?) gender,
+    };
+    final date = _selectedDate;
+
     return Scaffold(
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : Column(
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.25,
-                    width: double.infinity,
-                    child: Image.asset(
-                      'assets/images/DNA_BLUE_2103.png',
-                      fit: BoxFit.cover,
+                  const AuthHeader(
+                    title: 'Cập nhật hồ sơ cá nhân',
+                    description:
+                        'Hoàn thiện thông tin tài khoản AnPay của bạn.',
+                    screenLabel: 'Thiết lập tài khoản',
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _inputDeco('Họ và tên', Icons.person_outline),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _identifierController,
+                    readOnly: true,
+                    decoration: _inputDeco(
+                      'Email hoặc số điện thoại',
+                      Icons.alternate_email,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        Text(
-                          'Cập nhật hồ sơ cá nhân'.tr(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 20,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Giúp chúng tôi xác thực tài khoản của bạn'.tr(),
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                      ],
+                  const SizedBox(height: 12),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: colors.outlineVariant),
+                    ),
+                    tileColor: colors.surfaceContainerLowest,
+                    leading: Icon(
+                      Icons.calendar_today_outlined,
+                      color: colors.primary,
+                    ),
+                    title: const Text('Ngày sinh'),
+                    subtitle: Text(
+                      date == null
+                          ? 'Chọn ngày sinh'
+                          : DateFormat('dd/MM/yyyy').format(date),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _pickDate,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    decoration: _inputDeco('Giới tính', Icons.person_outline),
+                    initialValue: _selectedGender,
+                    isExpanded: true,
+                    items: [
+                      for (final value in genders)
+                        DropdownMenuItem(value: value, child: Text(value)),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _selectedGender = value),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _addressController,
+                    decoration: _inputDeco(
+                      'Địa chỉ',
+                      Icons.location_on_outlined,
                     ),
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        children: [
-                          _field(_nameController, 'Họ và tên'.tr(), Icons.person_outline),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _identifierController,
-                            enabled: false,
-                            decoration: _inputDeco('Email / Số điện thoại', Icons.alternate_email),
-                          ),
-                          const SizedBox(height: 10),
-                          GestureDetector(
-                            onTap: () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: _selectedDate ?? DateTime(2000),
-                                firstDate: DateTime(1900),
-                                lastDate: DateTime.now(),
-                              );
-                              if (picked != null) setState(() => _selectedDate = picked);
-                            },
-                            child: AbsorbPointer(
-                              child: TextField(
-                                decoration: _inputDeco(
-                                  _selectedDate == null
-                                      ? 'Ngày sinh'.tr()
-                                      : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                                  Icons.calendar_today,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          DropdownButtonFormField<String>(
-                            decoration: _inputDeco('Giới tính'.tr(), Icons.wc),
-                            value: _selectedGender,
-                            items: const ['Nam', 'Nữ', 'Khác']
-                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                                .toList(),
-                            onChanged: (value) => setState(() => _selectedGender = value),
-                          ),
-                          const SizedBox(height: 10),
-                          _field(_addressController, 'Địa chỉ'.tr(), Icons.location_on_outlined),
-                          const SizedBox(height: 10),
-                          const ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.credit_card),
-                            title: Text('CMND/CCCD'),
-                            subtitle: Text('Tạm chưa lưu cho tới khi backend hỗ trợ mã hóa CCCD.'),
-                          ),
-                        ],
-                      ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    tileColor: colors.primaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    leading: Icon(
+                      Icons.info_outline,
+                      color: colors.onPrimaryContainer,
+                    ),
+                    title: const Text('CMND/CCCD'),
+                    subtitle: const Text(
+                      'AnPay chưa hỗ trợ lưu thông tin CMND/CCCD.',
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _saveProfile,
+                    child: const Text('Tiếp tục'),
                   ),
                 ],
               ),
       ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ElevatedButton(
-          onPressed: _loading ? null : _saveProfile,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepPurpleAccent,
-            minimumSize: const Size(double.infinity, 50),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: const Text('TIẾP TỤC', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        ),
-      ),
     );
   }
 
-  Widget _field(TextEditingController controller, String hint, IconData icon) {
-    return TextField(controller: controller, decoration: _inputDeco(hint, icon));
+  InputDecoration _inputDeco(String label, IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
+    return InputDecoration(
+      prefixIcon: Icon(icon, color: colors.primary),
+      labelText: label,
+      filled: true,
+      fillColor: colors.surfaceContainerLowest,
+      border: border,
+      enabledBorder: border,
+    );
   }
-
-  InputDecoration _inputDeco(String hint, IconData icon) => InputDecoration(
-        prefixIcon: Icon(icon),
-        hintText: hint,
-        filled: true,
-        fillColor: Colors.grey[100],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-      );
 }

@@ -1,12 +1,4 @@
-enum DemoPromotionBenefit {
-  percentage('giảm theo %'),
-  fixedDiscount('giảm số tiền cố định'),
-  cashback('hoàn tiền');
-
-  final String label;
-
-  const DemoPromotionBenefit(this.label);
-}
+enum DemoPromotionBenefit { percentage, fixedDiscount, cashback }
 
 class Promotion {
   final String id;
@@ -16,7 +8,7 @@ class Promotion {
   final String note;
   final String category;
   final DateTime createdAt;
-  final DateTime validUntil;
+  final DateTime? validUntil;
   final DemoPromotionBenefit? demoBenefit;
 
   const Promotion({
@@ -31,20 +23,21 @@ class Promotion {
     this.demoBenefit,
   });
 
-  bool isActiveAt(DateTime time) => !validUntil.isBefore(time);
+  bool isActiveAt(DateTime time) => !(validUntil?.isBefore(time) ?? false);
 
   bool isExpiringSoonAt(DateTime time, {int withinDays = 20}) {
     final remainingDays = remainingDaysAt(time);
-    return isActiveAt(time) && remainingDays <= withinDays;
+    return remainingDays != null &&
+        isActiveAt(time) &&
+        remainingDays <= withinDays;
   }
 
-  int remainingDaysAt(DateTime time) {
-    final today = DateTime(time.year, time.month, time.day);
-    final expiryDate = DateTime(
-      validUntil.year,
-      validUntil.month,
-      validUntil.day,
-    );
+  int? remainingDaysAt(DateTime time) {
+    final expiry = validUntil?.toLocal();
+    if (expiry == null) return null;
+    final localTime = time.toLocal();
+    final today = DateTime.utc(localTime.year, localTime.month, localTime.day);
+    final expiryDate = DateTime.utc(expiry.year, expiry.month, expiry.day);
     return expiryDate.difference(today).inDays;
   }
 }

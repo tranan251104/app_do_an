@@ -30,7 +30,9 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
     try {
       final data = await AppServices.beneficiary.list();
       if (mounted) {
-        setState(() => _saved = data.where((e) => e['type'] == 'BANK').toList());
+        setState(
+          () => _saved = data.where((e) => e['type'] == 'BANK').toList(),
+        );
       }
     } on ApiException catch (e, stackTrace) {
       AppLogger.error(
@@ -69,14 +71,11 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
   }
 
   Future<void> _saveAccount(PaymentAccount account) async {
-    AppLogger.action(
-      'BENEFICIARY add bank account',
-      {
-        'bank': account.provider,
-        'bankBin': account.bankBin,
-        'account': AppLogger.mask(account.accountNumber),
-      },
-    );
+    AppLogger.action('BENEFICIARY add bank account', {
+      'bank': account.provider,
+      'bankBin': account.bankBin,
+      'account': AppLogger.mask(account.accountNumber),
+    });
     try {
       await AppServices.beneficiary.create({
         'type': 'BANK',
@@ -99,10 +98,9 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> item) async {
-    AppLogger.action(
-      'BENEFICIARY delete pressed',
-      {'id': AppLogger.mask(item['id']?.toString())},
-    );
+    AppLogger.action('BENEFICIARY delete pressed', {
+      'id': AppLogger.mask(item['id']?.toString()),
+    });
     final id = item['id']?.toString();
     if (id == null) return;
     try {
@@ -123,7 +121,8 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
       bankCode: bank?.code,
       logoUrl: bank?.logoUrl,
       accountNumber: item['accountNumber']?.toString() ?? '',
-      ownerName: item['accountName']?.toString() ??
+      ownerName:
+          item['accountName']?.toString() ??
           item['nickname']?.toString() ??
           'Người nhận',
     );
@@ -131,7 +130,9 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -139,10 +140,8 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chuyển đến ngân hàng'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        centerTitle: true,
       ),
-      backgroundColor: Colors.grey.shade100,
       body: Column(
         children: [
           Container(
@@ -163,8 +162,10 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
               ],
             ),
           ),
-          Container(
-            color: Colors.white,
+          Card(
+            margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
             child: ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFF1ECFF),
@@ -174,7 +175,9 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                 'Chuyển tới tài khoản mới',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: const Text('Chọn ngân hàng, nhập số tài khoản và tên người nhận'),
+              subtitle: const Text(
+                'Chọn ngân hàng, nhập số tài khoản và tên người nhận',
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: _openNewRecipient,
             ),
@@ -186,7 +189,10 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 'Người thụ hưởng đã lưu',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black54,
+                ),
               ),
             ),
           ),
@@ -194,56 +200,58 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _saved.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Chưa có tài khoản đã lưu',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _saved.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final item = _saved[index];
-                          final account = _accountFromSaved(item);
-                          final bank = bankByBin(account.bankBin) ??
-                              bankByName(account.provider);
-                          return Container(
-                            color: Colors.white,
-                            child: ListTile(
-                              leading: bank == null
-                                  ? const CircleAvatar(
-                                      child: Icon(Icons.account_balance),
-                                    )
-                                  : _BankLogo(bank: bank),
-                              title: Text(
-                                account.name.toUpperCase(),
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                ? const Center(
+                    child: Text(
+                      'Chưa có tài khoản đã lưu',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: _saved.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = _saved[index];
+                      final account = _accountFromSaved(item);
+                      final bank =
+                          bankByBin(account.bankBin) ??
+                          bankByName(account.provider);
+                      return Container(
+                        color: Colors.white,
+                        child: ListTile(
+                          leading: bank == null
+                              ? const CircleAvatar(
+                                  child: Icon(Icons.account_balance),
+                                )
+                              : _BankLogo(bank: bank),
+                          title: Text(
+                            account.name.toUpperCase(),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${account.provider} · ${_maskAccount(account.accountNumber)}',
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'delete') _delete(item);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Xóa người thụ hưởng'),
                               ),
-                              subtitle: Text(
-                                '${account.provider} · ${_maskAccount(account.accountNumber)}',
-                              ),
-                              trailing: PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'delete') _delete(item);
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Xóa người thụ hưởng'),
-                                  ),
-                                ],
-                              ),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => TransferMoneyFormScreen(account: account),
-                                ),
-                              ),
+                            ],
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TransferMoneyFormScreen(account: account),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -275,7 +283,7 @@ class _BankLogo extends StatelessWidget {
       child: Image.network(
         bank.logoUrl,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => Center(
+        errorBuilder: (_, _, _) => Center(
           child: Text(
             bank.code,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),

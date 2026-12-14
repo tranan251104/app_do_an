@@ -1,22 +1,30 @@
 class TransactionSummary {
   final List<Map<String, dynamic>> transactions;
   final DateTime month;
-  TransactionSummary(Iterable<Map<String, dynamic>> source, this.month)
-    : transactions = source.where((tx) {
-        final date = DateTime.tryParse(
-          tx['createdAt']?.toString() ?? '',
-        )?.toLocal();
-        return tx['status']?.toString().toUpperCase() == 'COMPLETED' &&
-            date != null &&
-            date.year == month.year &&
-            date.month == month.month &&
-            const [
-              'IN',
-              'CREDIT',
-              'OUT',
-              'DEBIT',
-            ].contains(tx['direction']?.toString().toUpperCase());
-      }).toList();
+  TransactionSummary(
+    Iterable<Map<String, dynamic>> source,
+    this.month, {
+    DateTime? endExclusive,
+  }) : transactions = source.where((tx) {
+         final start = endExclusive == null
+             ? DateTime(month.year, month.month)
+             : month;
+         final date = DateTime.tryParse(
+           tx['createdAt']?.toString() ?? '',
+         )?.toLocal();
+         return tx['status']?.toString().toUpperCase() == 'COMPLETED' &&
+             date != null &&
+             !date.isBefore(start) &&
+             date.isBefore(
+               endExclusive ?? DateTime(month.year, month.month + 1),
+             ) &&
+             const [
+               'IN',
+               'CREDIT',
+               'OUT',
+               'DEBIT',
+             ].contains(tx['direction']?.toString().toUpperCase());
+       }).toList();
 
   static bool incoming(Map<String, dynamic> tx) => const [
     'IN',
@@ -37,13 +45,20 @@ class TransactionSummary {
     return result;
   }
 
-  double daily(int day, bool isIncome) => transactions
-      .where(
-        (tx) =>
-            incoming(tx) == isIncome &&
-            DateTime.parse(tx['createdAt'].toString()).toLocal().day == day,
-      )
-      .fold(0, (sum, tx) => sum + amount(tx));
+  double daily(int day, bool isIncome) => totalBetween(
+    DateTime(month.year, month.month, day),
+    DateTime(month.year, month.month, day + 1),
+    isIncome,
+  );
+
+  double totalBetween(DateTime start, DateTime end, bool isIncome) =>
+      transactions
+          .where((tx) {
+            if (incoming(tx) != isIncome) return false;
+            final date = DateTime.parse(tx['createdAt'].toString()).toLocal();
+            return !date.isBefore(start) && date.isBefore(end);
+          })
+          .fold(0, (sum, tx) => sum + amount(tx));
   static String typeLabel(String type) =>
       const {
         'INTERNAL_TRANSFER': 'Chuyển / nhận tiền AnPay',

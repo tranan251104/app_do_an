@@ -53,20 +53,49 @@ Future<void> main() async {
   // Clear persisted auth tokens on returning launches so the user cannot be
   // treated as authenticated before entering credentials again.
   if (isFirstLaunch) {
-    AppLogger.app(
-      'First app launch detected; registration will be shown',
-      {'initialRoute': '/createprofile'},
-    );
+    AppLogger.app('First app launch detected; registration will be shown', {
+      'initialRoute': '/createprofile',
+    });
   } else {
-    AppLogger.app(
-      'Returning app launch detected; login will be required',
-      {'initialRoute': '/welcome'},
-    );
+    AppLogger.app('Returning app launch detected; login will be required', {
+      'initialRoute': '/welcome',
+    });
     await AppServices.tokens.clear();
   }
 
   final appRouter = buildRouter(isFirstLaunch);
   NotificationNavigationService.attachRouter(appRouter);
+  var showingSessionReplacement = false;
+  AppServices.api.onSessionReplaced = () {
+    if (showingSessionReplacement) return;
+    showingSessionReplacement = true;
+    appRouter.go('/welcome');
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final context = appRouter.routerDelegate.navigatorKey.currentContext;
+        if (context == null || !context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('Phiên đăng nhập đã kết thúc'),
+            content: const Text(
+              'Tài khoản của bạn đã được đăng nhập trên thiết bị khác. '
+              'Vui lòng đăng nhập lại nếu bạn muốn tiếp tục trên thiết bị này.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Đã hiểu'),
+              ),
+            ],
+          ),
+        );
+      } finally {
+        showingSessionReplacement = false;
+      }
+    });
+  };
 
   AppLogger.app('runApp called');
   runApp(
@@ -94,7 +123,30 @@ class MyApp extends StatelessWidget {
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: context.localizationDelegates,
       routerConfig: router,
+      builder: (context, child) => ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF5734B5),
+          primary: const Color(0xFF5734B5),
+        ),
+        fontFamily: 'Inter',
+        scaffoldBackgroundColor: const Color(0xFFF7F5FB),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),

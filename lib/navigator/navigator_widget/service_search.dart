@@ -55,6 +55,7 @@ class _ServiceSearchState extends State<ServiceSearch> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final query = _normalizeServiceQuery(_controller.text);
     final terms = query.split(RegExp(r'\s+'));
     final results = [
@@ -78,8 +79,14 @@ class _ServiceSearchState extends State<ServiceSearch> {
             onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Tìm dịch vụ: điện, nạp điện thoại, vé xe…',
+              hintText: 'Tìm dịch vụ, hóa đơn, nạp điện thoại…',
               prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: colors.surfaceContainerLowest,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: colors.outlineVariant),
+              ),
               suffixIcon: _controller.text.isEmpty
                   ? null
                   : IconButton(
@@ -99,7 +106,7 @@ class _ServiceSearchState extends State<ServiceSearch> {
             ),
           for (final result in results)
             ListTile(
-              leading: Icon(result.icon, color: Colors.purple),
+              leading: Icon(result.icon, color: colors.primary),
               title: Text(result.label),
               subtitle: result.category == null ? null : Text(result.category!),
               trailing: const Icon(Icons.chevron_right),

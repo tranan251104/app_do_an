@@ -13,6 +13,9 @@ class ApiClient {
 
   Completer<void>? _refreshCompleter;
   int _requestSequence = 0;
+  void Function()? onSessionReplaced;
+
+  static bool _isPrivateChat(RequestOptions request) => request.path == '/ai/chat';
 
   ApiClient(this.tokens) {
     AppLogger.app('ApiClient initializing', {'baseUrl': AppConfig.apiBaseUrl});
@@ -29,6 +32,7 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          final privateChat = _isPrivateChat(options);
           final requestId = ++_requestSequence;
           options.extra['_debugRequestId'] = requestId;
           options.extra['_debugStartedAt'] = DateTime.now().millisecondsSinceEpoch;
@@ -46,14 +50,15 @@ class ApiClient {
               'method': options.method,
               'url': options.uri.toString(),
               'hasAccessToken': hasAccessToken,
-              'query': AppLogger.sanitize(options.queryParameters),
-              'body': AppLogger.sanitize(options.data),
+              if (!privateChat) 'query': AppLogger.sanitize(options.queryParameters),
+              if (!privateChat) 'body': AppLogger.sanitize(options.data),
               'headerKeys': options.headers.keys.toList(),
             },
           );
           handler.next(options);
         },
         onResponse: (response, handler) {
+          final privateChat = _isPrivateChat(response.requestOptions);
           final requestId = response.requestOptions.extra['_debugRequestId'];
           final startedAt = response.requestOptions.extra['_debugStartedAt'] as int?;
           final durationMs = startedAt == null
@@ -68,12 +73,14 @@ class ApiClient {
               'method': response.requestOptions.method,
               'url': response.requestOptions.uri.toString(),
               'durationMs': durationMs,
-              'body': AppLogger.sanitize(response.data),
+              if (!privateChat) 'body': AppLogger.sanitize(response.data),
             },
           );
           handler.next(response);
         },
         onError: (error, handler) async {
+          final privateChat = _isPrivateChat(error.requestOptions);
+          final loggedError = privateChat ? null : error;
           final status = error.response?.statusCode;
           final requestId = error.requestOptions.extra['_debugRequestId'];
           final startedAt = error.requestOptions.extra['_debugStartedAt'] as int?;
@@ -84,7 +91,7 @@ class ApiClient {
           AppLogger.error(
             'API',
             'XX REQUEST FAILED',
-            error: error,
+            error: loggedError,
             data: {
               'id': requestId,
               'method': error.requestOptions.method,
@@ -92,7 +99,7 @@ class ApiClient {
               'status': status ?? 'NO_RESPONSE',
               'dioType': error.type.toString(),
               'durationMs': durationMs,
-              'response': AppLogger.sanitize(error.response?.data),
+              if (!privateChat) 'response': AppLogger.sanitize(error.response?.data),
             },
           );
 
@@ -101,20 +108,20 @@ class ApiClient {
             AppLogger.error(
               'API',
               'SERVER UNREACHABLE - backend/Docker may be stopped or baseUrl is wrong',
-              error: error,
+              error: loggedError,
               data: {'baseUrl': AppConfig.apiBaseUrl},
             );
           } else if (error.type == DioExceptionType.receiveTimeout) {
             AppLogger.error(
               'API',
               'SERVER RECEIVE TIMEOUT',
-              error: error,
+              error: loggedError,
             );
           } else if (error.type == DioExceptionType.sendTimeout) {
             AppLogger.error(
               'API',
               'SERVER SEND TIMEOUT',
-              error: error,
+              error: loggedError,
             );
           } else if (status == 400) {
             AppLogger.warning('API', 'HTTP 400 BAD REQUEST');
@@ -166,10 +173,16 @@ class ApiClient {
             AppLogger.error(
               'AUTH',
               'Automatic token refresh failed; clearing local session',
-              error: refreshError,
-              stackTrace: stackTrace,
+              error: privateChat ? null : refreshError,
+              stackTrace: privateChat ? null : stackTrace,
             );
-            await tokens.clear();
+            final currentRefresh = await tokens.refreshToken();
+            if (currentRefresh == refresh) {
+              await tokens.clear();
+              if (ApiClient.mapError(refreshError).code == 'SESSION_REPLACED') {
+                onSessionReplaced?.call();
+              }
+            }
             handler.next(error);
           }
         },
@@ -218,7 +231,7 @@ class ApiClient {
         stackTrace: stack,
       );
       completer.completeError(error, stack);
-      rethrow;
+      return completer.future;
     } finally {
       _refreshCompleter = null;
     }

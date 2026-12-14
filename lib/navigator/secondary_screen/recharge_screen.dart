@@ -2,8 +2,12 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/payment_gateway/anpay_gateway_webview.dart';
+import 'package:app_do_an/navigator/navigator_tabbar/schedule_tabbar.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 class RechargeScreen extends StatefulWidget {
   const RechargeScreen({super.key});
@@ -15,7 +19,8 @@ class RechargeScreen extends StatefulWidget {
 class _RechargeScreenState extends State<RechargeScreen> {
   final TextEditingController _controller = TextEditingController();
   int _amount = 0;
-  int _walletBalance = 0;
+  int? _walletBalance;
+  String? _walletCode;
   bool _isLoading = false;
 
   @override
@@ -30,17 +35,19 @@ class _RechargeScreenState extends State<RechargeScreen> {
     super.dispose();
   }
 
-  Future<void> _loadBalance() async {
+  Future<bool> _loadBalance() async {
     AppLogger.repo('TOPUP_UI', 'Loading wallet balance');
     try {
       final wallet = await AppServices.wallet.me();
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
-        _walletBalance = (wallet['availableBalance'] as num?)?.toInt() ?? 0;
+        _walletBalance = (wallet['availableBalance'] as num?)?.toInt();
+        _walletCode = wallet['walletCode']?.toString();
       });
       AppLogger.success('TOPUP_UI', 'Wallet balance loaded', {
         'availableBalance': _walletBalance,
       });
+      return _walletBalance != null;
     } on ApiException catch (e, stackTrace) {
       AppLogger.error(
         'TOPUP_UI',
@@ -50,6 +57,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
         data: {'code': e.code, 'status': e.statusCode},
       );
       _show(e.message);
+      return false;
     }
   }
 
@@ -73,13 +81,29 @@ class _RechargeScreenState extends State<RechargeScreen> {
     }
 
     setState(() => _isLoading = true);
+    final amount = _amount;
 
     try {
+      final confirmed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => WalletTransactionReview(
+            title: 'Thanh toán nạp tiền',
+            heading: 'Kiểm tra thông tin nạp tiền',
+            details: [
+              ('Số tiền nạp', formatWalletAmount(amount)),
+              ('Phương thức', 'Cổng thanh toán AnPay'),
+            ],
+            notice: 'Chọn ngân hàng trên cổng thanh toán mô phỏng để tiếp tục.',
+            action: 'Thanh toán ${formatWalletAmount(amount)}',
+          ),
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       AppLogger.repo('TOPUP_UI', 'Creating ANPAY gateway payment intent', {
-        'amount': _amount,
+        'amount': amount,
       });
 
-      final intent = await AppServices.payment.createAnPayGatewayTopup(_amount);
+      final intent = await AppServices.payment.createAnPayGatewayTopup(amount);
       final paymentUrl = intent['checkoutUrl']?.toString() ?? '';
       final paymentIntentId = intent['paymentIntentId']?.toString() ?? '';
       final backendAmount = (intent['amount'] as num?)?.toInt();
@@ -92,11 +116,11 @@ class _RechargeScreenState extends State<RechargeScreen> {
         );
       }
 
-      if (backendAmount != null && backendAmount != _amount) {
+      if (backendAmount != null && backendAmount != amount) {
         AppLogger.warning(
           'TOPUP_UI',
           'Backend amount differs from requested amount',
-          {'requestedAmount': _amount, 'backendAmount': backendAmount},
+          {'requestedAmount': amount, 'backendAmount': backendAmount},
         );
       }
 
@@ -112,9 +136,6 @@ class _RechargeScreenState extends State<RechargeScreen> {
       );
 
       if (!mounted) return;
-
-      // Do not keep the loading overlay over the WebView transition.
-      setState(() => _isLoading = false);
 
       final paid = await Navigator.push<bool>(
         context,
@@ -133,7 +154,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
 
       // The backend is the source of truth. Always refresh the wallet after
       // returning from checkout instead of changing the balance in Flutter.
-      await _loadBalance();
+      final refreshed = await _loadBalance();
       if (!mounted) return;
 
       if (paid == true) {
@@ -145,19 +166,12 @@ class _RechargeScreenState extends State<RechargeScreen> {
             'availableBalance': _walletBalance,
           },
         );
-        await showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Nạp tiền thành công'),
-            content: Text(
-              'Backend đã xác nhận giao dịch. Số dư hiện tại: ${NumberFormat('#,###').format(_walletBalance)}đ',
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => _RechargeResultScreen(
+              amount: backendAmount ?? amount,
+              balance: refreshed ? _walletBalance : null,
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('ĐÓNG'),
-              ),
-            ],
           ),
         );
       } else {
@@ -196,133 +210,144 @@ class _RechargeScreenState extends State<RechargeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nạp tiền'),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Nhập số tiền muốn nạp (Tối thiểu 10.000đ)'),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _controller,
-                  cursorColor: Colors.purple,
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) => setState(() {
-                    _amount = int.tryParse(value.replaceAll(',', '')) ?? 0;
-                  }),
-                  decoration: InputDecoration(
-                    prefixText: 'đ ',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: Colors.purple,
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.purple.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Số dư hiện tại:',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                      Text(
-                        'đ${NumberFormat('#,###').format(_walletBalance)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: Colors.purple,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _quickButton(100000),
-                    _quickButton(200000),
-                    _quickButton(500000),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: Colors.purple,
-                  ),
-                  title: Text('ANPAY Payment Gateway'),
-                  subtitle: Text(
-                    'Thanh toán mô phỏng qua backend • chọn ngân hàng trên trang thanh toán',
-                  ),
-                ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _amount >= 10000 && !_isLoading
-                        ? _handleRecharge
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.purple,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'TIẾP TỤC THANH TOÁN',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_isLoading)
-            Container(
-              color: Colors.black45,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.purple),
+      appBar: AppBar(title: const Text('Nạp tiền vào ví'), centerTitle: true),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            Text('Nạp tiền từ ngân hàng', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 14),
+            WalletBalanceCard(balance: _walletBalance, walletCode: _walletCode),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _controller,
+              enabled: !_isLoading,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (value) =>
+                  setState(() => _amount = int.tryParse(value) ?? 0),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Số tiền muốn nạp',
+                hintText: '0',
+                suffixText: '₫',
+                filled: true,
+                fillColor: colors.surfaceContainerLowest,
+                border: border,
+                enabledBorder: border,
               ),
             ),
-        ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final value in const [100000, 200000, 500000])
+                  ChoiceChip(
+                    selected: _amount == value,
+                    label: Text(formatWalletAmount(value)),
+                    onSelected: _isLoading
+                        ? null
+                        : (_) => _setQuickAmount(value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              tileColor: colors.primaryContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Nạp tối thiểu 10.000 ₫'),
+              subtitle: const Text(
+                'Chọn ngân hàng trên cổng thanh toán AnPay.',
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _amount >= 10000 && !_isLoading
+                  ? _handleRecharge
+                  : null,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+              child: _isLoading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Tiếp tục thanh toán'),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _quickButton(int value) {
-    return OutlinedButton(
-      onPressed: () => _setQuickAmount(value),
-      style: OutlinedButton.styleFrom(foregroundColor: Colors.purple),
-      child: Text('${value ~/ 1000}k'),
+class _RechargeResultScreen extends StatelessWidget {
+  const _RechargeResultScreen({required this.amount, required this.balance});
+
+  final int amount;
+  final int? balance;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final walletBalance = balance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kết quả nạp tiền'), centerTitle: true),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Icon(
+              Icons.check_circle_outline,
+              color: Colors.green.shade700,
+              size: 56,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Nạp tiền thành công',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 20),
+            WalletTransactionDetails(
+              details: [
+                ('Số tiền nạp', formatWalletAmount(amount)),
+                if (walletBalance != null)
+                  ('Số dư sau nạp', formatWalletAmount(walletBalance)),
+                ('Nguồn tiền', 'Cổng thanh toán AnPay'),
+              ],
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ScheduleTabbar(showBackButton: true),
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('Xem lịch sử giao dịch'),
+            ),
+            TextButton(
+              onPressed: () => context.go('/tabbar'),
+              child: const Text('Về trang chủ'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

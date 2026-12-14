@@ -6,12 +6,14 @@ Widget buildInput({
   required Icon icon,
   required String hint,
   required TextEditingController controller,
+  bool authLayout = false,
   bool obscure = false,
   TextInputType? keyboardType, // 🔹 thêm vào
   List<TextInputFormatter>?
   inputFormatters, // 🔹 thêm vào (nếu muốn giới hạn số, ký tự,…)
 }) {
   return _InputField(
+    authLayout: authLayout,
     icon: icon,
     hint: hint,
     controller: controller,
@@ -23,6 +25,7 @@ Widget buildInput({
 
 // Đặc tính chung của các ô nhập thông tin
 class _InputField extends StatefulWidget {
+  final bool authLayout;
   final Icon icon;
   final String hint;
   final TextEditingController controller;
@@ -31,6 +34,7 @@ class _InputField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
 
   const _InputField({
+    required this.authLayout,
     required this.icon,
     required this.hint,
     required this.controller,
@@ -65,6 +69,11 @@ class _InputFieldState extends State<_InputField> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final authBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: TextField(
@@ -73,7 +82,16 @@ class _InputFieldState extends State<_InputField> {
         keyboardType: widget.keyboardType, // 🔹 thêm vào
         inputFormatters: widget.inputFormatters, // 🔹 thêm vào
         decoration: InputDecoration(
-          prefixIcon: widget.icon,
+          prefixIcon: widget.authLayout ? null : widget.icon,
+          contentPadding: widget.authLayout
+              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+              : null,
+          enabledBorder: widget.authLayout ? authBorder : null,
+          focusedBorder: widget.authLayout
+              ? authBorder.copyWith(
+                  borderSide: BorderSide(color: colors.primary, width: 2),
+                )
+              : null,
           hintText: widget.hint,
           hintStyle: const TextStyle(color: Colors.grey),
           filled: true,
@@ -95,8 +113,9 @@ class _InputFieldState extends State<_InputField> {
                   },
                   icon: Icon(
                     _obscureText ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.grey,
+                    color: colors.onSurfaceVariant,
                   ),
+                  tooltip: _obscureText ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                 )
               : null,
         ),

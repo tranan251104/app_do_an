@@ -12,9 +12,42 @@ class TransactionStatisticsScreen extends StatefulWidget {
       _TransactionStatisticsScreenState();
 }
 
+enum _Period {
+  week('Tuần'),
+  month('Tháng'),
+  year('Năm');
+
+  const _Period(this.label);
+  final String label;
+
+  DateTime startOf(DateTime date) => switch (this) {
+    week => DateTime(date.year, date.month, date.day - date.weekday + 1),
+    month => DateTime(date.year, date.month),
+    year => DateTime(date.year),
+  };
+
+  DateTime shift(DateTime start, int offset) => switch (this) {
+    week => DateTime(start.year, start.month, start.day + offset * 7),
+    month => DateTime(start.year, start.month + offset),
+    year => DateTime(start.year + offset),
+  };
+
+  DateTime bucket(DateTime start, int offset) => this == year
+      ? DateTime(start.year, start.month + offset)
+      : DateTime(start.year, start.month, start.day + offset);
+
+  String format(DateTime start) => switch (this) {
+    week =>
+      '${DateFormat('dd/MM').format(start)} – ${DateFormat('dd/MM/yyyy').format(bucket(start, 6))}',
+    month => 'Tháng ${DateFormat('MM/yyyy').format(start)}',
+    year => 'Năm ${start.year}',
+  };
+}
+
 class _TransactionStatisticsScreenState
     extends State<TransactionStatisticsScreen> {
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  _Period _period = _Period.month;
+  DateTime _start = _Period.month.startOf(DateTime.now());
   TransactionSummary? _summary;
   bool _loading = true;
   String? _error;
@@ -33,7 +66,8 @@ class _TransactionStatisticsScreenState
 
   Future<void> _load() async {
     final request = ++_request;
-    final month = _month;
+    final start = _start;
+    final end = _period.shift(start, 1);
     setState(() {
       _loading = true;
       _error = null;
@@ -48,11 +82,8 @@ class _TransactionStatisticsScreenState
           page: page,
           size: 100,
           status: 'COMPLETED',
-          from: month,
-          to: DateTime(
-            month.year,
-            month.month + 1,
-          ).subtract(const Duration(microseconds: 1)),
+          from: start,
+          to: end.subtract(const Duration(microseconds: 1)),
         );
         if (!mounted || request != _request) return;
         if (result.page != page || (result.items.isEmpty && result.hasMore)) {
@@ -65,7 +96,13 @@ class _TransactionStatisticsScreenState
         if (!result.hasMore) break;
         page++;
       }
-      setState(() => _summary = TransactionSummary(transactions, month));
+      setState(
+        () => _summary = TransactionSummary(
+          transactions,
+          start,
+          endExclusive: end,
+        ),
+      );
     } catch (_) {
       if (mounted && request == _request) {
         setState(
@@ -77,8 +114,8 @@ class _TransactionStatisticsScreenState
     }
   }
 
-  void _changeMonth(int offset) {
-    setState(() => _month = DateTime(_month.year, _month.month + offset));
+  void _changePeriod(int offset) {
+    setState(() => _start = _period.shift(_start, offset));
     _load();
   }
 
@@ -132,6 +169,11 @@ class _TransactionStatisticsScreenState
   Widget build(BuildContext context) {
     final summary = _summary;
     final now = DateTime.now();
+    final bucketCount = switch (_period) {
+      _Period.week => 7,
+      _Period.month => DateTime(_start.year, _start.month + 1, 0).day,
+      _Period.year => 12,
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('Thống kê thu – chi')),
       body: RefreshIndicator(
@@ -140,27 +182,49 @@ class _TransactionStatisticsScreenState
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                for (final period in _Period.values)
+                  ChoiceChip(
+                    label: Text(period.label),
+                    selected: _period == period,
+                    onSelected: (selected) {
+                      if (!selected || period == _period) return;
+                      setState(() {
+                        _period = period;
+                        _start = period.startOf(DateTime.now());
+                      });
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  tooltip: 'Tháng trước',
-                  onPressed: () => _changeMonth(-1),
+                  tooltip: 'Kỳ trước',
+                  onPressed: () => _changePeriod(-1),
                   icon: const Icon(Icons.chevron_left),
                 ),
-                Text(
-                  DateFormat('MM/yyyy').format(_month),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    _period.format(_start),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Tháng sau',
-                  onPressed:
-                      _month.year == now.year && _month.month == now.month
+                  tooltip: 'Kỳ sau',
+                  onPressed: !_start.isBefore(_period.startOf(now))
                       ? null
-                      : () => _changeMonth(1),
+                      : () => _changePeriod(1),
                   icon: const Icon(Icons.chevron_right),
                 ),
               ],
@@ -192,14 +256,17 @@ class _TransactionStatisticsScreenState
                 const Padding(
                   padding: EdgeInsets.all(32),
                   child: Text(
-                    'Tháng này chưa có giao dịch thành công.',
+                    'Kỳ này chưa có giao dịch thành công.',
                     textAlign: TextAlign.center,
                   ),
                 )
               else ...[
-                const Text(
-                  'Theo ngày',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                Text(
+                  _period == _Period.year ? 'Theo tháng' : 'Theo ngày',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
                 ),
                 const Text(
                   'Xanh: tiền vào · Cam: tiền ra',
@@ -211,11 +278,7 @@ class _TransactionStatisticsScreenState
                   child: LineChart(
                     LineChartData(
                       minX: 1,
-                      maxX: DateTime(
-                        _month.year,
-                        _month.month + 1,
-                        0,
-                      ).day.toDouble(),
+                      maxX: bucketCount.toDouble(),
                       minY: 0,
                       borderData: FlBorderData(show: false),
                       titlesData: FlTitlesData(
@@ -235,11 +298,26 @@ class _TransactionStatisticsScreenState
                             ),
                           ),
                         ),
-                        bottomTitles: const AxisTitles(
+                        bottomTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            interval: 5,
+                            interval: _period == _Period.month
+                                ? 5
+                                : _period == _Period.year
+                                ? 2
+                                : 1,
                             reservedSize: 28,
+                            getTitlesWidget: (value, _) {
+                              final bucket = _period.bucket(
+                                _start,
+                                value.toInt() - 1,
+                              );
+                              return Text(
+                                _period == _Period.year
+                                    ? '${bucket.month}'
+                                    : '${bucket.day}',
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -247,19 +325,14 @@ class _TransactionStatisticsScreenState
                         for (final incoming in [true, false])
                           LineChartBarData(
                             spots: [
-                              for (
-                                var day = 1;
-                                day <=
-                                    DateTime(
-                                      _month.year,
-                                      _month.month + 1,
-                                      0,
-                                    ).day;
-                                day++
-                              )
+                              for (var index = 0; index < bucketCount; index++)
                                 FlSpot(
-                                  day.toDouble(),
-                                  summary.daily(day, incoming),
+                                  (index + 1).toDouble(),
+                                  summary.totalBetween(
+                                    _period.bucket(_start, index),
+                                    _period.bucket(_start, index + 1),
+                                    incoming,
+                                  ),
                                 ),
                             ],
                             color: incoming ? Colors.green : Colors.deepOrange,

@@ -9,7 +9,7 @@ class LuckyEnvelope {
   final String senderName, senderWalletCode, receiverName, receiverWalletCode;
   final int? amount;
   final bool isSender;
-  final DateTime? otpExpiresAt, expiresAt, openedAt;
+  final DateTime? otpExpiresAt, expiresAt, openedAt, createdAt;
 
   LuckyEnvelope.fromJson(Map<String, dynamic> data)
     : id = data['id'] as String,
@@ -25,7 +25,8 @@ class LuckyEnvelope {
       isSender = data['isSender'] == true,
       otpExpiresAt = DateTime.tryParse(data['otpExpiresAt']?.toString() ?? ''),
       expiresAt = DateTime.tryParse(data['expiresAt']?.toString() ?? ''),
-      openedAt = DateTime.tryParse(data['openedAt']?.toString() ?? '');
+      openedAt = DateTime.tryParse(data['openedAt']?.toString() ?? ''),
+      createdAt = DateTime.tryParse(data['createdAt']?.toString() ?? '');
 
   bool get canOpen => !isSender && status == 'WAITING_OPEN';
   String get statusLabel =>

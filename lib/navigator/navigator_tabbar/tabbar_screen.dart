@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_navigation_bar.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_tabbar/home_tabbar.dart';
 import 'package:app_do_an/navigator/navigator_tabbar/profile_tabbar.dart';
@@ -16,7 +17,8 @@ class TabbarScreen extends StatefulWidget {
 
 class _TabbarScreenState extends State<TabbarScreen> {
   int _selectedIndex = 0;
-  final GlobalKey<ScheduleTabbarState> _historyKey = GlobalKey<ScheduleTabbarState>();
+  final GlobalKey<ScheduleTabbarState> _historyKey =
+      GlobalKey<ScheduleTabbarState>();
 
   void _onItemTapped(int index) {
     AppLogger.action('TAB BAR pressed', {'index': index});
@@ -46,19 +48,9 @@ class _TabbarScreenState extends State<TabbarScreen> {
             const ProfileTabbar(),
           ],
         ),
-        bottomNavigationBar: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: _selectedIndex,
-          onTap: _onItemTapped,
-          selectedItemColor: Colors.purple,
-          unselectedItemColor: Colors.grey,
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Trang chủ'),
-            BottomNavigationBarItem(icon: Icon(Icons.confirmation_num), label: 'Ưu đãi'),
-            BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner), label: 'QR'),
-            BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Lịch sử GD'),
-            BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Cá nhân'),
-          ],
+        bottomNavigationBar: AnPayNavigationBar(
+          index: _selectedIndex,
+          onSelect: _onItemTapped,
         ),
       ),
     );

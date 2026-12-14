@@ -43,8 +43,10 @@ class CatalogRepository {
   Future<List<Map<String, dynamic>>> promotions() async {
     AppLogger.repo('CATALOG', 'LOAD promotions start');
     try {
-      final response = await api.dio.get<Map<String, dynamic>>('/promotions');
-      final result = _list(response.data?['data']);
+      final response = await api.dio.get<Map<String, dynamic>>(
+        '/catalog/promotions',
+      );
+      final result = _list(response.data!['data'] as List);
       AppLogger.success('CATALOG', 'LOAD promotions success', {'count': result.length});
       return result;
     } catch (error, stackTrace) {

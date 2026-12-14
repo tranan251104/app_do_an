@@ -3,6 +3,7 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_screen/link_phone_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 class PersonalInfoScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class PersonalInfoScreen extends StatefulWidget {
 class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   bool _isEditing = false;
   bool _loading = true;
+  bool _saving = false;
   bool _phoneVerified = false;
 
   final _nameController = TextEditingController();
@@ -23,11 +25,36 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   final _dobController = TextEditingController();
   final _genderController = TextEditingController();
   final _addressController = TextEditingController();
+  late final Future<String?> _walletCode = _loadWalletCode();
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+  }
+
+  Future<String?> _loadWalletCode() async {
+    try {
+      final wallet = await AppServices.wallet.me();
+      return wallet['walletCode']?.toString();
+    } on ApiException {
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _nameController,
+      _emailController,
+      _phoneController,
+      _dobController,
+      _genderController,
+      _addressController,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -68,6 +95,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   }
 
   Future<void> _saveProfile() async {
+    if (_saving) return;
     AppLogger.action('PERSONAL INFO save pressed');
     DateTime? dob;
     final rawDob = _dobController.text.trim();
@@ -80,6 +108,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       }
     }
 
+    setState(() => _saving = true);
     try {
       await AppServices.user.update(
         fullName: _nameController.text.trim(),
@@ -96,6 +125,8 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       _show('Thông tin đã được lưu');
     } on ApiException catch (e) {
       _show(e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -108,33 +139,16 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hồ sơ cá nhân'),
-        actions: [
-          IconButton(
-            icon: Icon(_isEditing ? Icons.save : Icons.edit),
-            onPressed: _loading
-                ? null
-                : (_isEditing
-                      ? _saveProfile
-                      : () => setState(() => _isEditing = true)),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Hồ sơ cá nhân'), centerTitle: true),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Center(
-                  child: CircleAvatar(
-                    radius: 50,
-                    backgroundColor: Colors.blueAccent,
-                    child: Icon(Icons.person, size: 50, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 20),
+                Text('Thông tin của bạn', style: theme.textTheme.headlineSmall),
+                const SizedBox(height: 16),
                 _field('Họ và tên', _nameController, editable: true),
                 _field('Email', _emailController, editable: false),
                 _phoneField(),
@@ -145,10 +159,46 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                 ),
                 _field('Giới tính', _genderController, editable: true),
                 _field('Địa chỉ', _addressController, editable: true),
-                const ListTile(
-                  title: Text('CMND/CCCD'),
-                  subtitle: Text(
-                    'Chưa đồng bộ: backend cần bổ sung API lưu CCCD mã hóa trước khi bật trường này.',
+                FutureBuilder<String?>(
+                  future: _walletCode,
+                  builder: (context, snapshot) {
+                    final code = snapshot.data;
+                    if (code == null || code.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      color: theme.colorScheme.primaryContainer,
+                      child: ListTile(
+                        title: const Text('Mã ví AnPay'),
+                        subtitle: SelectableText(code),
+                        trailing: IconButton(
+                          tooltip: 'Sao chép mã ví',
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: code));
+                            if (mounted) _show('Đã sao chép mã ví');
+                          },
+                          icon: const Icon(Icons.copy_outlined),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _saving
+                      ? null
+                      : (_isEditing
+                            ? _saveProfile
+                            : () => setState(() => _isEditing = true)),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                  child: Text(
+                    _saving
+                        ? 'Đang lưu…'
+                        : _isEditing
+                        ? 'Lưu thay đổi'
+                        : 'Chỉnh sửa thông tin',
                   ),
                 ),
               ],
@@ -164,22 +214,17 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     final canEdit = _isEditing && editable;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: canEdit
-          ? TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: label,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            )
-          : ListTile(
-              title: Text(label),
-              subtitle: Text(
-                controller.text.isEmpty ? 'Chưa cập nhật' : controller.text,
-              ),
-            ),
+      child: TextField(
+        readOnly: !canEdit || _saving,
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: 'Chưa cập nhật',
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
     );
   }
 

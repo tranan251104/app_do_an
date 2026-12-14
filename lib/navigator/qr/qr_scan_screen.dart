@@ -4,6 +4,8 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/service/scanner_service.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,12 +14,14 @@ class QRScanScreen extends StatefulWidget {
   final bool isTab;
   final bool isActive;
   final bool selectRecipientOnly;
+  final bool showAppBar;
 
   const QRScanScreen({
     super.key,
     this.isTab = true,
     this.isActive = true,
     this.selectRecipientOnly = false,
+    this.showAppBar = true,
   });
 
   @override
@@ -31,6 +35,55 @@ class _QRScanScreenState extends State<QRScanScreen>
   static bool _isGlobalProcessing = false;
   bool _isScanned = false;
   bool _isCooldown = false;
+  bool _pickingImage = false;
+
+  bool get _supportsGallery =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  Future<void> _openGallery() async {
+    if (_pickingImage || _isScanned) return;
+    setState(() => _pickingImage = true);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'Ảnh',
+            extensions: ['png', 'jpg', 'jpeg'],
+            uniformTypeIdentifiers: ['public.image'],
+          ),
+        ],
+      );
+      if (!mounted || !widget.isActive || file == null) return;
+      final result = await _controller.analyzeImage(
+        file.path,
+        formats: [BarcodeFormat.qrCode],
+      );
+      if (!mounted || !widget.isActive) return;
+      for (final barcode in result?.barcodes ?? const <Barcode>[]) {
+        final code = barcode.rawValue;
+        if (code != null && code.isNotEmpty) {
+          await _handleScan(code);
+          return;
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không tìm thấy mã QR trong ảnh.')),
+      );
+    } catch (_) {
+      if (mounted && widget.isActive) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không đọc được ảnh. Vui lòng thử ảnh khác.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
+  }
 
   @override
   void initState() {
@@ -176,51 +229,142 @@ class _QRScanScreenState extends State<QRScanScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isActive) return const SizedBox.shrink();
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: widget.isTab
-          ? null
-          : AppBar(
-              title: const Text('Quét mã QR'),
-              backgroundColor: Colors.purple,
-              foregroundColor: Colors.white,
-            ),
-      body: Stack(
-        children: [
-          MobileScanner(
-            controller: _controller,
-            fit: BoxFit.cover,
-            onDetect: (capture) {
-              if (_isGlobalProcessing || _isScanned || _isCooldown) return;
-              for (final barcode in capture.barcodes) {
-                if (barcode.rawValue != null) {
-                  _handleScan(barcode.rawValue!);
-                  break;
-                }
-              }
-            },
-            placeholderBuilder: (context, child) => const Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-          ),
-          Center(
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white54, width: 2),
-                borderRadius: BorderRadius.circular(24),
+      appBar: widget.showAppBar && !widget.isTab
+          ? AppBar(title: const Text('Quét mã QR'), centerTitle: true)
+          : null,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Quét mã để thanh toán', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              const Text('Đưa mã QR vào khung để tiếp tục.'),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: Colors.black,
+                        child: MobileScanner(
+                          controller: _controller,
+                          fit: BoxFit.cover,
+                          onDetect: (capture) {
+                            if (_isGlobalProcessing ||
+                                _isScanned ||
+                                _isCooldown ||
+                                _pickingImage) {
+                              return;
+                            }
+                            for (final barcode in capture.barcodes) {
+                              if (barcode.rawValue case final code?) {
+                                _handleScan(code);
+                                break;
+                              }
+                            }
+                          },
+                          placeholderBuilder: (_, _) => const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          ),
+                          errorBuilder: (context, error, _) {
+                            final denied =
+                                error.errorCode ==
+                                MobileScannerErrorCode.permissionDenied;
+                            return ColoredBox(
+                              color: theme.colorScheme.surfaceContainerLowest,
+                              child: Center(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.no_photography_outlined,
+                                        size: 32,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        denied
+                                            ? 'Cho phép truy cập camera'
+                                            : 'Không mở được camera',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        denied
+                                            ? 'Bạn có thể bật quyền camera cho AnPay trong Cài đặt, rồi thử lại.'
+                                            : 'Vui lòng thử mở lại trình quét mã.',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      OutlinedButton(
+                                        onPressed: _startScanner,
+                                        child: const Text('Thử lại'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      ValueListenableBuilder(
+                        valueListenable: _controller,
+                        builder: (_, state, _) =>
+                            state.isRunning && state.error == null
+                            ? IgnorePointer(
+                                child: Center(
+                                  child: FractionallySizedBox(
+                                    widthFactor: 0.72,
+                                    heightFactor: 0.68,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      if (_isScanned)
+                        const ColoredBox(
+                          color: Colors.black45,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              if (_supportsGallery)
+                OutlinedButton.icon(
+                  onPressed: _pickingImage || _isScanned ? null : _openGallery,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Mở thư viện ảnh'),
+                ),
+            ],
           ),
-          if (_isScanned)
-            Container(
-              color: Colors.black45,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

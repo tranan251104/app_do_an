@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/features/smart_otp/data/smart_otp_activation_push.dart';
 import 'package:app_do_an/firebase_options.dart';
 import 'package:app_do_an/navigator/service/notification_navigation_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -313,6 +314,7 @@ class NotificationService {
   static Future<bool> unregisterCurrentDevice({
     String source = 'logout',
   }) async {
+    SmartOtpActivationPush.clear();
     try {
       final accessToken = await AppServices.tokens.accessToken();
       if (accessToken == null || accessToken.isEmpty) {
@@ -366,6 +368,7 @@ class NotificationService {
   }
 
   static Future<void> _handleForegroundMessage(RemoteMessage message) async {
+    final isSmartOtpActivation = SmartOtpActivationPush.receive(message);
     final remoteNotification = message.notification;
     final title = (remoteNotification?.title ?? message.data['title'] ?? '')
         .toString()
@@ -397,10 +400,12 @@ class NotificationService {
       body: body,
       // Demo OTP must not be copied into SharedPreferences notification
       // history. The OS may display its push banner for this demo flow.
-      recordInHistory: message.data['type'] != 'DEMO_PHONE_OTP' &&
+      recordInHistory:
+          !isSmartOtpActivation &&
+          message.data['type'] != 'DEMO_PHONE_OTP' &&
           message.data['type'] != 'TRANSFER_OTP_DEMO' &&
           message.data['type'] != 'WITHDRAWAL_OTP_DEMO',
-      actionData: message.data,
+      actionData: isSmartOtpActivation ? null : message.data,
     );
   }
 
@@ -408,6 +413,7 @@ class NotificationService {
     RemoteMessage message, {
     String source = 'background',
   }) async {
+    if (SmartOtpActivationPush.receive(message)) return;
     AppLogger.action('FCM notification opened', {
       'source': source,
       'messageId': message.messageId,

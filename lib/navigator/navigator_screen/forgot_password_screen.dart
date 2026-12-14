@@ -3,7 +3,7 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_screen/otp_verify_screen.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
-import 'package:app_do_an/navigator/navigator_widget/social_button_widget.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -21,7 +21,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _identifierController = TextEditingController();
   bool _loading = false;
-  bool _isPhoneMode = false;
 
   @override
   void dispose() {
@@ -34,11 +33,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final identifier = _identifierController.text.trim();
     if (identifier.isEmpty) return;
 
-    if (_isPhoneMode) {
-      _show('Backend hiện chỉ gửi OTP khôi phục mật khẩu qua email. Hãy dùng email của tài khoản.');
-      return;
-    }
-
     setState(() => _loading = true);
     try {
       await AppServices.auth.forgotPasswordRequest(identifier);
@@ -47,10 +41,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => OtpVerifyScreen(
-            identifier: identifier,
-            mode: widget.mode,
-          ),
+          builder: (_) =>
+              OtpVerifyScreen(identifier: identifier, mode: widget.mode),
         ),
       );
     } on ApiException catch (e) {
@@ -62,59 +54,64 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.mode == PasswordFlowMode.forgot ? 'Quên mật khẩu'.tr() : 'Xác thực tài khoản'.tr()),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
+        title: Text(
+          widget.mode == PasswordFlowMode.forgot
+              ? 'Khôi phục mật khẩu'
+              : 'Xác thực tài khoản'.tr(),
+        ),
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
         child: Column(
           children: [
-            const Icon(Icons.lock_reset, size: 80, color: Colors.blueAccent),
+            const AuthHeader(
+              showBrand: false,
+              title: 'Lấy lại quyền truy cập',
+              description: 'Nhập email đã liên kết để nhận mã xác minh.',
+            ),
             const SizedBox(height: 24),
-            Text(
-              _isPhoneMode
-                  ? 'Khôi phục qua số điện thoại chưa được backend hỗ trợ'.tr()
-                  : 'Nhập địa chỉ email để nhận mã OTP'.tr(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-            const SizedBox(height: 40),
             buildInput(
-              icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
-              hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
+              authLayout: true,
+              icon: const Icon(Icons.email_outlined),
+              hint: 'Email đăng ký',
               controller: _identifierController,
-              keyboardType: _isPhoneMode ? TextInputType.phone : TextInputType.emailAddress,
+              keyboardType: TextInputType.emailAddress,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _loading ? null : _sendOtp,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blueAccent,
+                backgroundColor: const Color(0xFF5734B5),
                 minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _loading
                   ? const CircularProgressIndicator(color: Colors.white)
-                  : Text('GỬI MÃ XÁC THỰC'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                  : const Text(
+                      'Gửi mã xác minh',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
             ),
-            const SizedBox(height: 40),
-            SocialButton(
-              mode: 'login',
-              isPhonePage: _isPhoneMode,
-              onToggleMode: () => setState(() {
-                _isPhoneMode = !_isPhoneMode;
-                _identifierController.clear();
-              }),
-            ),
+            if (widget.mode == PasswordFlowMode.forgot)
+              TextButton(
+                onPressed: _loading ? null : () => Navigator.maybePop(context),
+                child: const Text('Bạn nhớ mật khẩu? Đăng nhập'),
+              ),
           ],
         ),
       ),

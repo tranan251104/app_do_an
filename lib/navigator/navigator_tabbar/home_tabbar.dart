@@ -4,9 +4,8 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:app_do_an/navigator/navigator_widget/favorite_services.dart';
 import 'package:app_do_an/navigator/navigator_widget/service_search.dart';
+import 'package:app_do_an/navigator/navigator_widget/service_menu.dart';
 import 'package:app_do_an/navigator/navigator_screen/transaction_statistics_screen.dart';
 
 import 'package:app_do_an/navigator/navigator_screen/bill_screen.dart';
@@ -23,9 +22,10 @@ import 'package:app_do_an/navigator/secondary_screen/recharge_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/telecom/generic_package_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/telecom/phone_topup_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/transfermoney_screen.dart';
+import 'package:app_do_an/navigator/secondary_screen/withdrawal_screen.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/service/app_data.dart';
 import 'package:app_do_an/navigator/service/partner_link_service.dart';
-import 'schedule_tabbar.dart';
 
 class HomeTabbar extends StatefulWidget {
   final bool refreshHeaderOnStart;
@@ -315,10 +315,9 @@ class _HomeTabbarState extends State<HomeTabbar> {
 
   bool _isHidden = true;
   int _walletBalance = 0;
+  bool _balanceLoaded = false;
+  String? _walletCode;
   int _unreadNotificationCount = 0;
-
-  final GlobalKey<ScheduleTabbarState> scheduleKey =
-      GlobalKey<ScheduleTabbarState>();
 
   @override
   void initState() {
@@ -378,7 +377,11 @@ class _HomeTabbarState extends State<HomeTabbar> {
       final wallet = await AppServices.wallet.me();
       final currentBalance = (wallet['availableBalance'] as num?)?.toInt() ?? 0;
       if (mounted) {
-        setState(() => _walletBalance = currentBalance);
+        setState(() {
+          _walletBalance = currentBalance;
+          _balanceLoaded = wallet['availableBalance'] is num;
+          _walletCode = wallet['walletCode']?.toString();
+        });
         AppLogger.success('HOME_UI', 'Wallet balance refreshed', {
           'availableBalance': currentBalance,
         });
@@ -418,13 +421,15 @@ class _HomeTabbarState extends State<HomeTabbar> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final gridRowHeight = 66 + 2.5 * MediaQuery.textScalerOf(context).scale(12);
     final gridRowCount =
-        (math.max(_popularItems.length, _partnerItems.length) / _gridColumnCount)
+        (math.max(_popularItems.length, _partnerItems.length) /
+                _gridColumnCount)
             .ceil();
 
     return Scaffold(
-      backgroundColor: Colors.white,
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           Navigator.push(
@@ -432,18 +437,27 @@ class _HomeTabbarState extends State<HomeTabbar> {
             MaterialPageRoute(builder: (_) => const AiChatScreen()),
           );
         },
-        backgroundColor: Colors.purple,
-        child: const Icon(Icons.auto_awesome, color: Colors.white),
+        tooltip: 'Trợ lý AI',
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
+        child: const Icon(Icons.auto_awesome),
       ),
       appBar: AppBar(
-        backgroundColor: Colors.purple,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Row(
-          children: const [
-            Icon(Icons.account_balance_wallet_outlined, color: Colors.white),
-            SizedBox(width: 8),
-            Text("AnPay", style: TextStyle(color: Colors.white)),
+          children: [
+            Icon(Icons.account_balance_wallet_outlined, color: colors.primary),
+            const SizedBox(width: 8),
+            Text(
+              'AnPay',
+              style: TextStyle(
+                color: colors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -462,7 +476,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                const Icon(Icons.notifications, color: Colors.white),
+                Icon(Icons.notifications_outlined, color: colors.onSurface),
                 if (_unreadNotificationCount > 0)
                   Positioned(
                     right: -7,
@@ -476,7 +490,10 @@ class _HomeTabbarState extends State<HomeTabbar> {
                       decoration: BoxDecoration(
                         color: Colors.red,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.purple, width: 1.5),
+                        border: Border.all(
+                          color: theme.scaffoldBackgroundColor,
+                          width: 1.5,
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
@@ -497,116 +514,98 @@ class _HomeTabbarState extends State<HomeTabbar> {
         ],
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 76),
         child: Column(
           children: [
-            // 🔹 Tổng số dư
-            Container(
-              width: double.infinity,
-              color: Colors.purple,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Column(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: WalletBalanceCard(
+                balance: _balanceLoaded ? _walletBalance : null,
+                walletCode: _walletCode,
+                hideBalance: _isHidden,
+                onToggleBalance: () => setState(() => _isHidden = !_isHidden),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "Tổng số dư",
-                    style: TextStyle(color: Colors.white70),
+                  _quickButton(
+                    context,
+                    Icons.add_card_outlined,
+                    'Nạp tiền',
+                    () => _openWalletScreen(const RechargeScreen()),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Text(
-                        _isHidden
-                            ? "đ ***"
-                            : "đ ${NumberFormat("#,###").format(_walletBalance)}",
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: Icon(
-                          _isHidden ? Icons.visibility_off : Icons.visibility,
-                          color: Colors.white70,
-                        ),
-                        onPressed: () {
-                          AppLogger.action('HOME: balance visibility toggled', {
-                            'visible': _isHidden,
-                          });
-                          setState(() => _isHidden = !_isHidden);
-                        },
-                      ),
-                    ],
+                  const SizedBox(width: 8),
+                  _quickButton(
+                    context,
+                    Icons.arrow_outward,
+                    'Chuyển tiền',
+                    () => _openWalletScreen(const TransferMoneyScreen()),
+                  ),
+                  const SizedBox(width: 8),
+                  _quickButton(
+                    context,
+                    Icons.south_outlined,
+                    'Rút tiền',
+                    () => _openWalletScreen(const WithdrawalScreen()),
                   ),
                 ],
               ),
             ),
-
-            // 🔹 Button nhanh
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _quickButton(context, Icons.add_card, "Nạp tiền", () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const RechargeScreen()),
-                    );
-                    _refreshHomeHeader();
-                  }),
-                  _quickButton(context, Icons.send, "Chuyển tiền", () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TransferMoneyScreen(),
-                      ),
-                    );
-                    _refreshHomeHeader();
-                  }),
-                  _quickButton(
-                    context,
-                    Icons.qr_code_scanner,
-                    "QR của tôi",
-                    () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const QrMainScreen()),
-                      );
-                    },
-                  ),
-                  _quickButton(
-                    context,
-                    Icons.local_activity,
-                    "Ưu đãi",
-                    () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const TopUpTabbar(showBackButton: true),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-
             ServiceSearch(entries: _searchEntries()),
-
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
+                  _quickButton(
+                    context,
+                    Icons.qr_code_rounded,
+                    'QR của tôi',
+                    () => _openWalletScreen(const QrMainScreen()),
+                  ),
+                  const SizedBox(width: 8),
+                  _quickButton(
+                    context,
+                    Icons.local_activity_outlined,
+                    'Ưu đãi',
+                    () => _openWalletScreen(
+                      const TopUpTabbar(showBackButton: true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: colors.primaryContainer,
+                elevation: 0,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.insights,
+                    color: colors.onPrimaryContainer,
+                  ),
+                  title: const Text('Chi tiêu tháng này'),
+                  subtitle: const Text('Xem thống kê thu – chi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      _openWalletScreen(const TransactionStatisticsScreen()),
+                ),
+              ),
+            ),
             // 🔹 TabBar + Grid menu
             DefaultTabController(
               length: 2,
               child: Column(
                 children: [
-                  const TabBar(
-                    labelColor: Colors.purple,
-                    unselectedLabelColor: Colors.black,
-                    indicatorColor: Colors.purple,
-                    tabs: [
+                  TabBar(
+                    labelColor: colors.primary,
+                    unselectedLabelColor: colors.onSurfaceVariant,
+                    indicatorColor: colors.primary,
+                    tabs: const [
                       Tab(text: "Phổ biến"),
                       Tab(text: "Ưu đãi Đối tác"),
                     ],
@@ -623,63 +622,47 @@ class _HomeTabbarState extends State<HomeTabbar> {
                 ],
               ),
             ),
-
-            FavoriteServices(
-              items: [
-                ..._popularItems.where((item) => item['label'] != 'Xem tất cả'),
-                ..._catalogOnlyItems,
-                ..._partnerItems.where((item) => item['label'] != 'Xem thêm'),
-              ],
-              onOpen: _handleMenuItem,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Card(
-                color: Colors.purple.shade50,
-                elevation: 0,
-                child: ListTile(
-                  leading: const Icon(Icons.insights, color: Colors.purple),
-                  title: const Text('Thống kê thu – chi'),
-                  subtitle: const Text('Xem dòng tiền và giao dịch theo tháng'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const TransactionStatisticsScreen(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
 
+  Future<void> _openWalletScreen(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) await _refreshHomeHeader();
+  }
+
   Widget _quickButton(
     BuildContext context,
     IconData icon,
     String label,
-    VoidCallback? onTap,
+    VoidCallback onTap,
   ) {
-    return GestureDetector(
-      onTap: onTap == null
-          ? null
-          : () {
-              AppLogger.action('HOME quick action pressed', {'label': label});
-              onTap();
-            },
-      child: Column(
-        children: [
-          CircleAvatar(
-            backgroundColor: Colors.red.shade50,
-            radius: 28,
-            child: Icon(icon, color: Colors.purple),
+    final colors = Theme.of(context).colorScheme;
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: () {
+          AppLogger.action('HOME quick action pressed', {'label': label});
+          onTap();
+        },
+        style: OutlinedButton.styleFrom(
+          backgroundColor: colors.surfaceContainerLowest,
+          side: BorderSide(color: colors.outlineVariant),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 12)),
-        ],
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 22),
+            const SizedBox(height: 6),
+            Text(label, textAlign: TextAlign.center),
+          ],
+        ),
       ),
     );
   }
@@ -785,7 +768,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
             packageLabel:
                 AppData.partnerItemLabels[label] ?? "Chọn gói hoặc dịch vụ",
             searchHint: "Tìm trong danh mục $label",
-            actionLabel: "THANH TOÁN NGAY",
+            actionLabel: "Xem chi tiết",
             itemUnit: "lựa chọn",
             selectionLabel: "Lựa chọn",
           ),
@@ -930,137 +913,69 @@ class _HomeTabbarState extends State<HomeTabbar> {
     AppLogger.action('HOME service catalog opened', {
       'partnersOnly': partnersOnly,
     });
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return FractionallySizedBox(
-          key: ValueKey(
-            partnersOnly ? 'partner-catalog-sheet' : 'service-catalog-sheet',
-          ),
-          heightFactor: 0.86,
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+    final items = partnersOnly ? _allPartnerItems : _serviceItems;
+    var query = '';
+    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (context) => StatefulBuilder(
+          builder: (context, setCatalogState) {
+            final visibleItems = items.where(
+              (item) => (item['label'] as String).toLowerCase().contains(query),
+            );
+            final colors = Theme.of(context).colorScheme;
+            return Scaffold(
+              appBar: AppBar(
+                title: Text(partnersOnly ? 'Tất cả đối tác' : 'Tất cả dịch vụ'),
+                centerTitle: true,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        partnersOnly ? "Tất cả đối tác" : "Tất cả dịch vụ",
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+              body: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: TextField(
+                      textInputAction: TextInputAction.search,
+                      onChanged: (value) => setCatalogState(
+                        () => query = value.trim().toLowerCase(),
+                      ),
+                      decoration: InputDecoration(
+                        hintText: partnersOnly
+                            ? 'Tìm kiếm đối tác'
+                            : 'Tìm kiếm dịch vụ',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: colors.surfaceContainerLowest,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: "Đóng",
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  children: [
-                    if (partnersOnly)
-                      _buildCatalogSection(
-                        sheetContext,
-                        title: "Đối tác",
-                        items: _allPartnerItems,
-                      )
-                    else
-                      _buildCatalogSection(
-                        sheetContext,
-                        title: "Dịch vụ AnPay",
-                        items: _serviceItems,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCatalogSection(
-    BuildContext sheetContext, {
-    required String title,
-    required List<Map<String, dynamic>> items,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          child: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-        ),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            childAspectRatio: 0.82,
-          ),
-          itemBuilder: (_, index) {
-            final item = items[index];
-            return InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                AppLogger.action('HOME catalog item pressed', {
-                  'label': item['label'],
-                });
-                Navigator.pop(sheetContext);
-                await Future<void>.delayed(const Duration(milliseconds: 180));
-                if (mounted) await _handleMenuItem(item);
-              },
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: Colors.red.shade50,
-                    child: Icon(item["icon"] as IconData, color: Colors.purple),
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    item["label"] as String,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
+                  Expanded(
+                    child: visibleItems.isEmpty
+                        ? const Center(
+                            child: Text('Không tìm thấy kết quả phù hợp.'),
+                          )
+                        : ServiceMenu(
+                            items: [
+                              for (final item in visibleItems)
+                                (
+                                  icon: item['icon'] as IconData,
+                                  label: item['label'] as String,
+                                  onTap: () => Navigator.of(context).pop(item),
+                                ),
+                            ],
+                          ),
                   ),
                 ],
               ),
             );
           },
         ),
-      ],
+      ),
     );
+    if (!mounted || selected == null) return;
+    AppLogger.action('HOME catalog item pressed', {'label': selected['label']});
+    await _handleMenuItem(selected);
   }
 
   Widget _buildGrid(List<Map<String, dynamic>> items, double rowHeight) {
@@ -1075,6 +990,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
       ),
       itemBuilder: (context, index) {
         final item = items[index];
+        final colors = Theme.of(context).colorScheme;
         return GestureDetector(
           onTap: () {
             AppLogger.action('HOME grid item pressed', {
@@ -1085,9 +1001,9 @@ class _HomeTabbarState extends State<HomeTabbar> {
           child: Column(
             children: [
               CircleAvatar(
-                backgroundColor: Colors.red.shade50,
+                backgroundColor: colors.primaryContainer,
                 radius: 26,
-                child: Icon(item["icon"], color: Colors.purple),
+                child: Icon(item["icon"], color: colors.onPrimaryContainer),
               ),
               const SizedBox(height: 6),
               Text(

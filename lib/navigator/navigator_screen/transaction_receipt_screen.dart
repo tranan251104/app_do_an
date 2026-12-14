@@ -125,7 +125,10 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
   Widget build(BuildContext context) {
     if (_loading || _loadFailed) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Biên lai giao dịch')),
+        appBar: AppBar(
+          title: const Text('Biên nhận giao dịch'),
+          centerTitle: true,
+        ),
         body: Center(
           child: _loading
               ? const CircularProgressIndicator()
@@ -167,12 +170,18 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
     )?.toLocal();
     final color = completed
         ? Colors.green
-        : (status == 'PENDING' || status == 'OTP_REQUIRED' || status == 'AUTH_REQUIRED' || status == 'WAITING_OPEN')
+        : (status == 'PENDING' ||
+              status == 'OTP_REQUIRED' ||
+              status == 'AUTH_REQUIRED' ||
+              status == 'WAITING_OPEN')
         ? Colors.orange
         : Colors.red;
     return Scaffold(
       backgroundColor: const Color(0xFFF4F0F8),
-      appBar: AppBar(title: const Text('Biên lai giao dịch')),
+      appBar: AppBar(
+        title: const Text('Biên nhận giao dịch'),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -204,7 +213,10 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
                       child: Icon(
                         completed
                             ? Icons.check_circle
-                            : (status == 'PENDING' || status == 'OTP_REQUIRED' || status == 'AUTH_REQUIRED' || status == 'WAITING_OPEN')
+                            : (status == 'PENDING' ||
+                                  status == 'OTP_REQUIRED' ||
+                                  status == 'AUTH_REQUIRED' ||
+                                  status == 'WAITING_OPEN')
                             ? Icons.schedule
                             : Icons.info,
                         color: color,

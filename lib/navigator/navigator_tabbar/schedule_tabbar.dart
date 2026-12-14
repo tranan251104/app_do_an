@@ -5,15 +5,18 @@ import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_widget/transaction_detail_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_empty_state.dart';
 import 'package:intl/intl.dart';
 import 'package:app_do_an/navigator/navigator_screen/transaction_statistics_screen.dart';
 
 class ScheduleTabbar extends StatefulWidget {
+  final bool showBackButton;
   final String? initialTransactionId;
   final String? navigationToken;
 
   const ScheduleTabbar({
     super.key,
+    this.showBackButton = false,
     this.initialTransactionId,
     this.navigationToken,
   });
@@ -76,10 +79,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       'id': AppLogger.mask(transactionId),
       'navigationToken': AppLogger.mask(widget.navigationToken),
     });
-    await showTransactionDetailSheet(
-      context,
-      transactionId: transactionId,
-    );
+    await showTransactionDetailSheet(context, transactionId: transactionId);
   }
 
   @override
@@ -94,7 +94,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
   Future<void> refreshFromOutside() => loadTransactions();
 
   void _handleScroll() {
-    if (!_scrollController.hasClients || _loading || _loadingMore || !_hasMore) {
+    if (!_scrollController.hasClients ||
+        _loading ||
+        _loadingMore ||
+        !_hasMore) {
       return;
     }
     if (_scrollController.position.extentAfter < 320) {
@@ -123,7 +126,15 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       final endDate = _customRange!.end;
       return DateTimeRange(
         start: DateTime(startDate.year, startDate.month, startDate.day),
-        end: DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999),
+        end: DateTime(
+          endDate.year,
+          endDate.month,
+          endDate.day,
+          23,
+          59,
+          59,
+          999,
+        ),
       );
     }
 
@@ -134,20 +145,27 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       '365D' => 365,
       _ => 30,
     };
-    final start = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: days - 1));
+    final start = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: days - 1));
     return DateTimeRange(start: start, end: end);
   }
 
   DateTimeRange? _exactDateFromSearch(String query) {
-    final match = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(query.trim());
+    final match = RegExp(
+      r'^(\d{1,2})/(\d{1,2})/(\d{4})$',
+    ).firstMatch(query.trim());
     if (match == null) return null;
     final day = int.tryParse(match.group(1)!);
     final month = int.tryParse(match.group(2)!);
     final year = int.tryParse(match.group(3)!);
     if (day == null || month == null || year == null) return null;
     final date = DateTime(year, month, day);
-    if (date.year != year || date.month != month || date.day != day) return null;
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
     return DateTimeRange(
       start: DateTime(year, month, day),
       end: DateTime(year, month, day, 23, 59, 59, 999),
@@ -235,7 +253,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
         to: window.to,
       );
       if (!mounted || requestVersion != _requestVersion) return;
-      final knownIds = _transactions.map((item) => item['id']?.toString()).toSet();
+      final knownIds = _transactions
+          .map((item) => item['id']?.toString())
+          .toSet();
       final extra = result.items
           .where((item) => !knownIds.contains(item['id']?.toString()))
           .toList();
@@ -272,7 +292,8 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
               context: context,
               firstDate: DateTime(now.year - 10),
               lastDate: now,
-              initialDateRange: draftCustom ??
+              initialDateRange:
+                  draftCustom ??
                   DateTimeRange(
                     start: now.subtract(const Duration(days: 29)),
                     end: now,
@@ -303,7 +324,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
               heightFactor: 0.88,
               child: Material(
                 color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
                 child: Column(
                   children: [
                     const SizedBox(height: 10),
@@ -321,7 +344,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         children: [
                           Text(
                             'Lọc giao dịch',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ],
                       ),
@@ -337,12 +363,30 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _choiceChip('Tất cả', 'ALL', draftDirection,
-                                    (value) => setSheetState(() => draftDirection = value)),
-                                _choiceChip('Tiền vào', 'IN', draftDirection,
-                                    (value) => setSheetState(() => draftDirection = value)),
-                                _choiceChip('Tiền ra', 'OUT', draftDirection,
-                                    (value) => setSheetState(() => draftDirection = value)),
+                                _choiceChip(
+                                  'Tất cả',
+                                  'ALL',
+                                  draftDirection,
+                                  (value) => setSheetState(
+                                    () => draftDirection = value,
+                                  ),
+                                ),
+                                _choiceChip(
+                                  'Tiền vào',
+                                  'IN',
+                                  draftDirection,
+                                  (value) => setSheetState(
+                                    () => draftDirection = value,
+                                  ),
+                                ),
+                                _choiceChip(
+                                  'Tiền ra',
+                                  'OUT',
+                                  draftDirection,
+                                  (value) => setSheetState(
+                                    () => draftDirection = value,
+                                  ),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -351,16 +395,41 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _choiceChip('Tất cả', 'ALL', draftType,
-                                    (value) => setSheetState(() => draftType = value)),
-                                _choiceChip('Chuyển AnPay', 'INTERNAL_TRANSFER', draftType,
-                                    (value) => setSheetState(() => draftType = value)),
-                                _choiceChip('Chuyển ngân hàng', 'EXTERNAL_BANK_TRANSFER', draftType,
-                                    (value) => setSheetState(() => draftType = value)),
-                                _choiceChip('Rút tiền', 'WITHDRAWAL', draftType,
-                                    (value) => setSheetState(() => draftType = value)),
-                                _choiceChip('Nạp tiền', 'TOP_UP', draftType,
-                                    (value) => setSheetState(() => draftType = value)),
+                                _choiceChip(
+                                  'Tất cả',
+                                  'ALL',
+                                  draftType,
+                                  (value) =>
+                                      setSheetState(() => draftType = value),
+                                ),
+                                _choiceChip(
+                                  'Chuyển AnPay',
+                                  'INTERNAL_TRANSFER',
+                                  draftType,
+                                  (value) =>
+                                      setSheetState(() => draftType = value),
+                                ),
+                                _choiceChip(
+                                  'Chuyển ngân hàng',
+                                  'EXTERNAL_BANK_TRANSFER',
+                                  draftType,
+                                  (value) =>
+                                      setSheetState(() => draftType = value),
+                                ),
+                                _choiceChip(
+                                  'Rút tiền',
+                                  'WITHDRAWAL',
+                                  draftType,
+                                  (value) =>
+                                      setSheetState(() => draftType = value),
+                                ),
+                                _choiceChip(
+                                  'Nạp tiền',
+                                  'TOP_UP',
+                                  draftType,
+                                  (value) =>
+                                      setSheetState(() => draftType = value),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -369,16 +438,41 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _choiceChip('Tất cả', 'ALL', draftStatus,
-                                    (value) => setSheetState(() => draftStatus = value)),
-                                _choiceChip('Thành công', 'COMPLETED', draftStatus,
-                                    (value) => setSheetState(() => draftStatus = value)),
-                                _choiceChip('Đang xử lý', 'PENDING', draftStatus,
-                                    (value) => setSheetState(() => draftStatus = value)),
-                                _choiceChip('Thất bại', 'FAILED', draftStatus,
-                                    (value) => setSheetState(() => draftStatus = value)),
-                                _choiceChip('Đã hủy', 'CANCELLED', draftStatus,
-                                    (value) => setSheetState(() => draftStatus = value)),
+                                _choiceChip(
+                                  'Tất cả',
+                                  'ALL',
+                                  draftStatus,
+                                  (value) =>
+                                      setSheetState(() => draftStatus = value),
+                                ),
+                                _choiceChip(
+                                  'Thành công',
+                                  'COMPLETED',
+                                  draftStatus,
+                                  (value) =>
+                                      setSheetState(() => draftStatus = value),
+                                ),
+                                _choiceChip(
+                                  'Đang xử lý',
+                                  'PENDING',
+                                  draftStatus,
+                                  (value) =>
+                                      setSheetState(() => draftStatus = value),
+                                ),
+                                _choiceChip(
+                                  'Thất bại',
+                                  'FAILED',
+                                  draftStatus,
+                                  (value) =>
+                                      setSheetState(() => draftStatus = value),
+                                ),
+                                _choiceChip(
+                                  'Đã hủy',
+                                  'CANCELLED',
+                                  draftStatus,
+                                  (value) =>
+                                      setSheetState(() => draftStatus = value),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -387,19 +481,45 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _choiceChip('7 ngày', '7D', draftPeriod,
-                                    (value) => setSheetState(() => draftPeriod = value)),
-                                _choiceChip('30 ngày', '30D', draftPeriod,
-                                    (value) => setSheetState(() => draftPeriod = value)),
-                                _choiceChip('3 tháng', '90D', draftPeriod,
-                                    (value) => setSheetState(() => draftPeriod = value)),
-                                _choiceChip('6 tháng', '180D', draftPeriod,
-                                    (value) => setSheetState(() => draftPeriod = value)),
-                                _choiceChip('1 năm', '365D', draftPeriod,
-                                    (value) => setSheetState(() => draftPeriod = value)),
+                                _choiceChip(
+                                  '7 ngày',
+                                  '7D',
+                                  draftPeriod,
+                                  (value) =>
+                                      setSheetState(() => draftPeriod = value),
+                                ),
+                                _choiceChip(
+                                  '30 ngày',
+                                  '30D',
+                                  draftPeriod,
+                                  (value) =>
+                                      setSheetState(() => draftPeriod = value),
+                                ),
+                                _choiceChip(
+                                  '3 tháng',
+                                  '90D',
+                                  draftPeriod,
+                                  (value) =>
+                                      setSheetState(() => draftPeriod = value),
+                                ),
+                                _choiceChip(
+                                  '6 tháng',
+                                  '180D',
+                                  draftPeriod,
+                                  (value) =>
+                                      setSheetState(() => draftPeriod = value),
+                                ),
+                                _choiceChip(
+                                  '1 năm',
+                                  '365D',
+                                  draftPeriod,
+                                  (value) =>
+                                      setSheetState(() => draftPeriod = value),
+                                ),
                                 ChoiceChip(
                                   label: Text(
-                                    draftPeriod == 'CUSTOM' && draftCustom != null
+                                    draftPeriod == 'CUSTOM' &&
+                                            draftCustom != null
                                         ? '${DateFormat('dd/MM/yyyy').format(draftCustom!.start)} - ${DateFormat('dd/MM/yyyy').format(draftCustom!.end)}'
                                         : 'Tùy chọn',
                                   ),
@@ -434,7 +554,8 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: () => Navigator.pop(sheetContext, true),
+                              onPressed: () =>
+                                  Navigator.pop(sheetContext, true),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.purple,
                                 foregroundColor: Colors.white,
@@ -509,7 +630,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     final result = <_HistoryEntry>[];
     String? lastDate;
     for (final tx in _transactions) {
-      final createdAt = DateTime.tryParse(tx['createdAt']?.toString() ?? '')?.toLocal();
+      final createdAt = DateTime.tryParse(
+        tx['createdAt']?.toString() ?? '',
+      )?.toLocal();
       final date = createdAt == null
           ? 'Không rõ ngày'
           : DateFormat('dd/MM/yyyy').format(createdAt);
@@ -534,31 +657,35 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
         title: const Text('Lịch sử giao dịch'),
         actions: [
           IconButton(
             tooltip: 'Thống kê thu – chi',
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransactionStatisticsScreen())),
-            icon: const Icon(Icons.insights, color: Colors.purple),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const TransactionStatisticsScreen(),
+              ),
+            ),
+            icon: Icon(Icons.insights, color: colors.primary),
           ),
         ],
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0.5,
+        automaticallyImplyLeading: widget.showBackButton,
       ),
       body: Column(
         children: [
           Container(
-            color: Colors.white,
+            color: colors.surfaceContainerLowest,
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Column(
               children: [
@@ -570,7 +697,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         onChanged: _onSearchChanged,
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
-                          hintText: 'Tên, số ANP, ngân hàng, mã GD hoặc dd/MM/yyyy',
+                          hintText: 'Tìm tên, mã giao dịch hoặc ngân hàng',
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: _searchController.text.isEmpty
                               ? null
@@ -584,7 +711,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                                 ),
                           filled: true,
                           fillColor: Colors.grey.shade100,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0,
+                          ),
                           border: OutlineInputBorder(
                             borderSide: BorderSide.none,
                             borderRadius: BorderRadius.circular(12),
@@ -619,19 +748,56 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (value, label) in const [
+                        ('ALL', 'Tất cả'),
+                        ('IN', 'Tiền vào'),
+                        ('OUT', 'Tiền ra'),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _direction == value,
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            setState(() => _direction = value);
+                            loadTransactions();
+                          },
+                        ),
+                      ActionChip(
+                        label: Text(_periodLabel()),
+                        onPressed: _openFilters,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.calendar_month_outlined, size: 15, color: Colors.grey.shade600),
+                    Icon(
+                      Icons.calendar_month_outlined,
+                      size: 15,
+                      color: Colors.grey.shade600,
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       'Phạm vi: ${_periodLabel()}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade700,
+                      ),
                     ),
                     const Spacer(),
                     if (_transactions.isNotEmpty)
                       Text(
                         '${_transactions.length}${_hasMore ? '+' : ''} giao dịch',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
                   ],
                 ),
@@ -687,17 +853,12 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       return ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 190),
-          Icon(Icons.receipt_long_outlined, size: 66, color: Colors.purple.shade200),
-          const SizedBox(height: 14),
-          const Center(child: Text('Không tìm thấy giao dịch phù hợp')),
-          const SizedBox(height: 5),
-          Center(
-            child: Text(
-              'Thử đổi từ khóa, bộ lọc hoặc khoảng thời gian.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-            ),
+        children: const [
+          SizedBox(height: 96),
+          AnPayEmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'Không tìm thấy giao dịch phù hợp',
+            description: 'Thử đổi từ khóa, bộ lọc hoặc khoảng thời gian.',
           ),
         ],
       );
@@ -735,7 +896,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     final amount = (tx['amount'] as num?)?.toInt() ?? 0;
     final direction = tx['direction']?.toString().toUpperCase() ?? '';
     final incoming = direction == 'IN' || direction == 'CREDIT';
-    final createdAt = DateTime.tryParse(tx['createdAt']?.toString() ?? '')?.toLocal();
+    final createdAt = DateTime.tryParse(
+      tx['createdAt']?.toString() ?? '',
+    )?.toLocal();
     final title = tx['title']?.toString() ?? _fallbackTitle(tx);
     final counterpartyName = tx['counterpartyName']?.toString();
     final counterpartyAccount = tx['counterpartyAccount']?.toString();
@@ -743,9 +906,11 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     final status = tx['status']?.toString() ?? '';
 
     final subtitleParts = <String>[
-      if (counterpartyName != null && counterpartyName.isNotEmpty) counterpartyName,
+      if (counterpartyName != null && counterpartyName.isNotEmpty)
+        counterpartyName,
       if (bankName != null && bankName.isNotEmpty) bankName,
-      if (counterpartyAccount != null && counterpartyAccount.isNotEmpty) counterpartyAccount,
+      if (counterpartyAccount != null && counterpartyAccount.isNotEmpty)
+        counterpartyAccount,
     ];
 
     return Card(
@@ -782,7 +947,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
                     if (subtitleParts.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -790,7 +958,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         subtitleParts.join(' • '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.grey.shade700,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 5),
@@ -799,7 +970,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         if (createdAt != null)
                           Text(
                             DateFormat('HH:mm').format(createdAt),
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade500,
+                            ),
                           ),
                         if (createdAt != null) const SizedBox(width: 8),
                         Text(
@@ -834,7 +1008,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
   String _fallbackTitle(Map<String, dynamic> tx) {
     final type = tx['type']?.toString() ?? '';
     final direction = tx['direction']?.toString().toUpperCase() ?? '';
-    if (type == 'LUCKY_MONEY') return direction == 'IN' ? 'Nhận lì xì' : 'Gửi lì xì';
+    if (type == 'LUCKY_MONEY') {
+      return direction == 'IN' ? 'Nhận lì xì' : 'Gửi lì xì';
+    }
     if (type == 'INTERNAL_TRANSFER') {
       return direction == 'IN' ? 'Nhận tiền' : 'Chuyển tiền';
     }

@@ -1,3 +1,4 @@
+import '../../../navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
 import 'package:flutter/services.dart';
@@ -92,39 +93,41 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
   Future<void> _preview() async {
     if (_busy || _balance == null || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final accepted = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Xem trước phong bao',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
-              ),
-              const SizedBox(height: 16),
-              EnvelopeCard(
-                template: _template,
-                greeting: _greeting.text.trim(),
-                recipient: _wallet.text.trim().toUpperCase(),
-                amount: _value,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Phong bao có hạn 24 giờ sau khi xác nhận Smart OTP. Nếu người nhận chưa mở, tiền sẽ tự hoàn về ví.',
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: const Text('Tiếp tục xác nhận Smart OTP'),
+    final wallet = _wallet.text.trim().toUpperCase();
+    final amount = _value;
+    final accepted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Xem trước lì xì'),
+            centerTitle: true,
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                EnvelopeCard(
+                  template: _template,
+                  greeting: _greeting.text.trim(),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                WalletTransactionDetails(
+                  details: [
+                    ('Mã ví người nhận', wallet),
+                    ('Số tiền', luckyAmount(amount)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Phong bao có hạn 24 giờ sau khi xác nhận Smart OTP. Nếu chưa được mở, tiền sẽ tự hoàn về ví gửi.',
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Tiếp tục xác nhận'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -146,7 +149,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
     }
     _payload = payload;
     try {
-      if(!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
+      if (!await SmartOtpFlow.ensureActivated(context) || !mounted) return;
       final envelope = await _repo.prepare(
         walletCode: wallet,
         amount: _value,
@@ -166,7 +169,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
           ),
         ),
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -184,7 +187,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Gửi lì xì cá nhân')),
+    appBar: AppBar(title: const Text('Gửi lì xì'), centerTitle: true),
     body: Form(
       key: _form,
       child: ListView(
@@ -233,6 +236,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _amount,
+            onChanged: (_) => setState(() {}),
             enabled: !_busy && !_uncertainPrepare,
             keyboardType: TextInputType.number,
             inputFormatters: [
@@ -263,11 +267,12 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
             spacing: 8,
             children: [
               for (final value in [10000, 20000, 50000, 100000])
-                ActionChip(
+                ChoiceChip(
                   label: Text(luckyAmount(value)),
-                  onPressed: _busy || _uncertainPrepare
+                  selected: _value == value,
+                  onSelected: _busy || _uncertainPrepare
                       ? null
-                      : () => setState(() => _amount.text = '$value'),
+                      : (_) => setState(() => _amount.text = '$value'),
                 ),
             ],
           ),
@@ -303,7 +308,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
             maxLines: 4,
             maxLength: 200,
             decoration: const InputDecoration(
-              labelText: 'Lời chúc',
+              labelText: 'Lời chúc (tối đa 200 ký tự)',
               border: OutlineInputBorder(),
             ),
             validator: (value) => value == null || value.trim().isEmpty

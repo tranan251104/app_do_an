@@ -4,6 +4,7 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/reset_password_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 class OtpVerifyScreen extends StatefulWidget {
@@ -70,18 +71,17 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Xác nhận OTP')),
+      appBar: AppBar(
+        title: const Text('Xác minh đặt lại mật khẩu'),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const Icon(
-              Icons.security,
-              size: 80,
-              color: Colors.deepPurpleAccent,
-            ),
-            const SizedBox(height: 24),
+            const AuthHeader(showBrand: false, title: 'Xác minh mã khôi phục'),
+            const SizedBox(height: 16),
             Text(
               'Mã OTP đã gửi đến ${widget.identifier}',
               textAlign: TextAlign.center,
@@ -95,17 +95,23 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
               onChanged: (value) => setState(() => _enteredOtp = value),
               pinTheme: PinTheme(
                 shape: PinCodeFieldShape.box,
+                activeColor: const Color(0xFF5734B5),
+                selectedColor: const Color(0xFF5734B5),
+                inactiveColor: const Color(0xFFD6CEE8),
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
             const SizedBox(height: 32),
-            ElevatedButton(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(double.infinity, 52),
+              ),
               onPressed: _enteredOtp.length == 6 && !_loading
                   ? _verifyOtp
                   : null,
               child: _loading
                   ? const CircularProgressIndicator()
-                  : const Text('XÁC NHẬN'),
+                  : const Text('Xác nhận mã'),
             ),
           ],
         ),

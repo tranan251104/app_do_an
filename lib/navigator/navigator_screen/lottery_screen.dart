@@ -1,5 +1,6 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'dart:math';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
@@ -29,8 +30,10 @@ class _LotteryScreenState extends State<LotteryScreen> {
   }
 
   void _initControllers() {
-    _controllers =
-        List.generate(ticketCount, (_) => List.generate(6, (_) => TextEditingController()));
+    _controllers = List.generate(
+      ticketCount,
+      (_) => List.generate(6, (_) => TextEditingController()),
+    );
   }
 
   /// Random số cho tất cả vé
@@ -52,7 +55,11 @@ class _LotteryScreenState extends State<LotteryScreen> {
 
     if (totalPrice > widget.walletBalance) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("❌ Số dư ví không đủ (${totalPrice}đ cần thiết)")),
+        SnackBar(
+          content: Text(
+            "Số dư ví không đủ (${formatWalletAmount(totalPrice)} cần thiết)",
+          ),
+        ),
       );
       return;
     }
@@ -69,9 +76,11 @@ class _LotteryScreenState extends State<LotteryScreen> {
     }
 
     // Gom toàn bộ vé thành 1 string
-    final ticketDetails = _controllers.map((ticket) {
-      return ticket.map((c) => c.text).join();
-    }).join(" | ");
+    final ticketDetails = _controllers
+        .map((ticket) {
+          return ticket.map((c) => c.text).join();
+        })
+        .join(" | ");
 
     Navigator.push(
       context,
@@ -101,117 +110,136 @@ class _LotteryScreenState extends State<LotteryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final totalPrice = ticketPrice * ticketCount;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Mua vé số"),
-        backgroundColor: Colors.purple,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text("Chọn loại vé số:", style: TextStyle(fontSize: 16)),
-            DropdownButton<String>(
-              value: lotteryType,
-              items: const [
-                DropdownMenuItem(
-                  value: "Xổ số truyền thống",
-                  child: Text("Xổ số truyền thống"),
+      appBar: AppBar(title: const Text("Mua vé số"), centerTitle: true),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          Text(
+            'Chọn loại vé và số lượng',
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 16),
+          const Text("Chọn loại vé số:", style: TextStyle(fontSize: 16)),
+          DropdownButton<String>(
+            isExpanded: true,
+            value: lotteryType,
+            items: const [
+              DropdownMenuItem(
+                value: "Xổ số truyền thống",
+                child: Text("Xổ số truyền thống"),
+              ),
+              DropdownMenuItem(
+                value: "Vietlott 6/55",
+                child: Text("Vietlott 6/55"),
+              ),
+            ],
+            onChanged: (value) {
+              setState(() {
+                lotteryType = value!;
+              });
+            },
+          ),
+          const SizedBox(height: 20),
+          const Text("Chọn số lượng vé:", style: TextStyle(fontSize: 16)),
+          DropdownButton<int>(
+            isExpanded: true,
+            value: ticketCount,
+            items: List.generate(5, (i) {
+              final count = i + 1;
+              return DropdownMenuItem(value: count, child: Text("$count vé"));
+            }),
+            onChanged: (value) {
+              if (value == null || value == ticketCount) return;
+              final removed = value < ticketCount
+                  ? _controllers.sublist(value)
+                  : const <List<TextEditingController>>[];
+              setState(() {
+                _controllers = [
+                  ..._controllers.take(value),
+                  for (var index = ticketCount; index < value; index++)
+                    List.generate(6, (_) => TextEditingController()),
+                ];
+                ticketCount = value;
+              });
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                for (final ticket in removed) {
+                  for (final controller in ticket) {
+                    controller.dispose();
+                  }
+                }
+              });
+            },
+          ),
+          const SizedBox(height: 20),
+          for (var tIndex = 0; tIndex < ticketCount; tIndex++)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Vé ${tIndex + 1}",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
-                DropdownMenuItem(
-                  value: "Vietlott 6/55",
-                  child: Text("Vietlott 6/55"),
-                ),
-              ],
-              onChanged: (value) {
-                setState(() {
-                  lotteryType = value!;
-                });
-              },
-            ),
-            const SizedBox(height: 20),
-            const Text("Chọn số lượng vé:", style: TextStyle(fontSize: 16)),
-            DropdownButton<int>(
-              value: ticketCount,
-              items: List.generate(5, (i) {
-                final count = i + 1;
-                return DropdownMenuItem(
-                  value: count,
-                  child: Text("$count vé"),
-                );
-              }),
-              onChanged: (value) {
-                setState(() {
-                  ticketCount = value!;
-                  _initControllers();
-                });
-              },
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: ListView.builder(
-                itemCount: ticketCount,
-                itemBuilder: (context, tIndex) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Vé ${tIndex + 1}",
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16)),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: List.generate(6, (i) {
-                          return SizedBox(
-                            width: 40,
-                            child: TextField(
-                              controller: _controllers[tIndex][i],
-                              maxLength: 1,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(1),
-                              ],
-                              textAlign: TextAlign.center,
-                              decoration: const InputDecoration(
-                                counterText: "",
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          );
-                        }),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(6, (i) {
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: TextField(
+                          controller: _controllers[tIndex][i],
+                          maxLength: 1,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(1),
+                          ],
+                          textAlign: TextAlign.center,
+                          decoration: const InputDecoration(
+                            counterText: "",
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                    ],
-                  );
-                },
-              ),
-            ),
-            Center(
-              child: ElevatedButton.icon(
-                onPressed: _randomNumbers,
-                icon: const Icon(Icons.casino),
-                label: const Text("Chọn nhanh"),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.deepPurpleAccent),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: ElevatedButton(
-                onPressed: _buyTicket,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purple,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 50, vertical: 12),
+                    );
+                  }),
                 ),
-                child: Text("Mua ngay - ${totalPrice}đ"),
-              ),
+                const SizedBox(height: 16),
+              ],
             ),
-          ],
-        ),
+          Center(
+            child: FilledButton.icon(
+              onPressed: _randomNumbers,
+              icon: const Icon(Icons.casino),
+              label: const Text("Chọn nhanh"),
+              style: FilledButton.styleFrom(backgroundColor: colors.primary),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: FilledButton(
+              onPressed: _buyTicket,
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.primary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 50,
+                  vertical: 12,
+                ),
+              ),
+              child: Text("Xem vé • ${formatWalletAmount(totalPrice)}"),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,8 +1,8 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
-import 'package:intl/intl.dart';
 
 class PackageModel {
   final String code;
@@ -39,7 +39,7 @@ class GenericPackageScreen extends StatefulWidget {
     this.providerLabel = "Chọn nhà cung cấp",
     this.packageLabel = "Chọn gói hoặc dịch vụ",
     this.searchHint = "Tìm theo tên hoặc nội dung",
-    this.actionLabel = "THANH TOÁN NGAY",
+    this.actionLabel = "Xem chi tiết",
     this.itemUnit = "gói",
     this.selectionLabel = "Gói",
   });
@@ -88,12 +88,10 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: Text(widget.title), centerTitle: true),
       body: Column(
         children: [
           Expanded(
@@ -102,6 +100,11 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    'Chọn gói phù hợp',
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 16),
                   Text(
                     widget.providerLabel,
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -116,7 +119,10 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                         selected: isSelected,
                         onSelected: (val) {
                           if (!val) return;
-                          AppLogger.action('SERVICE provider selected', {'screen': widget.title, 'provider': p});
+                          AppLogger.action('SERVICE provider selected', {
+                            'screen': widget.title,
+                            'provider': p,
+                          });
                           _searchController.clear();
                           setState(() {
                             _selectedProvider = p;
@@ -124,7 +130,7 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                             _searchQuery = '';
                           });
                         },
-                        selectedColor: Colors.purple,
+                        selectedColor: colors.primary,
                         labelStyle: TextStyle(
                           color: isSelected ? Colors.white : Colors.black,
                         ),
@@ -188,7 +194,11 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                         final isSelected = _selectedPackage == pkg;
                         return InkWell(
                           onTap: () {
-                            AppLogger.action('SERVICE package selected', {'screen': widget.title, 'package': pkg.name, 'price': pkg.price});
+                            AppLogger.action('SERVICE package selected', {
+                              'screen': widget.title,
+                              'package': pkg.name,
+                              'price': pkg.price,
+                            });
                             setState(() => _selectedPackage = pkg);
                           },
                           child: Container(
@@ -196,13 +206,13 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                             decoration: BoxDecoration(
                               border: Border.all(
                                 color: isSelected
-                                    ? Colors.purple
+                                    ? colors.primary
                                     : Colors.grey.shade300,
                                 width: 2,
                               ),
                               borderRadius: BorderRadius.circular(12),
                               color: isSelected
-                                  ? Colors.purple.withValues(alpha: 0.05)
+                                  ? colors.primaryContainer
                                   : Colors.white,
                             ),
                             child: Row(
@@ -232,10 +242,10 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
-                                  "${NumberFormat.decimalPattern('vi_VN').format(pkg.price)}đ",
-                                  style: const TextStyle(
+                                  formatWalletAmount(pkg.price),
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.purple,
+                                    color: colors.primary,
                                   ),
                                 ),
                               ],
@@ -250,10 +260,15 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: (_selectedProvider != null && _selectedPackage != null)
                   ? () {
-                      AppLogger.action('SERVICE checkout pressed', {'screen': widget.title, 'provider': _selectedProvider, 'package': _selectedPackage?.name, 'price': _selectedPackage?.price});
+                      AppLogger.action('SERVICE checkout pressed', {
+                        'screen': widget.title,
+                        'provider': _selectedProvider,
+                        'package': _selectedPackage?.name,
+                        'price': _selectedPackage?.price,
+                      });
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -271,8 +286,8 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                       );
                     }
                   : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purple,
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.primary,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

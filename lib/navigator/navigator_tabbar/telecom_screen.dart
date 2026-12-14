@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/navigator/navigator_widget/service_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/secondary_screen/telecom/phone_topup_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/telecom/card_phone_topup_screen.dart';
@@ -60,55 +61,27 @@ class TelecomScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = servicesFor(walletBalance);
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Dịch vụ Viễn thông"),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
+        title: const Text('Dịch vụ viễn thông'),
+        centerTitle: true,
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: services.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 1.1,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-        ),
-        itemBuilder: (context, index) {
-          final item = services[index];
-          return InkWell(
-            onTap: () {
-              AppLogger.action('TELECOM service selected', {
-                'label': item['label'],
-              });
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => item["screen"]),
-              );
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.purple.shade50,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.purple.shade100),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(item["icon"], color: Colors.purple, size: 40),
-                  const SizedBox(height: 12),
-                  Text(
-                    item["label"],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
+      body: ServiceMenu(
+        items: [
+          for (final item in servicesFor(walletBalance))
+            (
+              icon: item['icon'] as IconData,
+              label: item['label'] as String,
+              onTap: () {
+                AppLogger.action('TELECOM service selected', {
+                  'label': item['label'],
+                });
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => item['screen'] as Widget),
+                );
+              },
             ),
-          );
-        },
+        ],
       ),
     );
   }

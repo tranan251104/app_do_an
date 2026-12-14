@@ -55,12 +55,22 @@ class SmartOtpKeyStore {
     return base64Encode(pub.bytes);
   }
 
-  Future<void> bindPending(String deviceId) async {
+  Future<void> bindPending(
+    String deviceId, {
+    String? channel,
+    String? message,
+    DateTime? expiresAt,
+  }) async {
     final record = await _read();
     if (record == null || record['state'] != 'pending') {
       throw StateError('Chưa có khóa Smart OTP để đăng ký.');
     }
     record['deviceId'] = deviceId;
+    if (channel != null) record['enrollmentChannel'] = channel;
+    if (message != null) record['enrollmentMessage'] = message;
+    if (expiresAt != null) {
+      record['enrollmentExpiresAt'] = expiresAt.toIso8601String();
+    }
     await _save(record);
   }
 
@@ -70,15 +80,20 @@ class SmartOtpKeyStore {
       throw StateError('Thiết bị Smart OTP không khớp.');
     }
     record!['state'] = 'active';
+    record.remove('enrollmentChannel');
+    record.remove('enrollmentMessage');
+    record.remove('enrollmentExpiresAt');
     await _storage.write(key: _deviceKey(deviceId), value: jsonEncode(record));
     await _storage.delete(key: _recordKey);
   }
 
   Future<bool> recoverConfirmedDevice(String deviceId) async {
-    // Retry the local half of activation if the server confirmed the OTP but
+    // Retry the local half of activation if the server confirmed enrollment but
     // the app was interrupted before encrypted storage was finalized.
     final record = await _read();
-    if (record?['state'] != 'pending' || record?['deviceId'] != deviceId) return false;
+    if (record?['state'] != 'pending' || record?['deviceId'] != deviceId) {
+      return false;
+    }
     await activate(deviceId);
     return true;
   }
@@ -88,26 +103,67 @@ class SmartOtpKeyStore {
     return record?['state'] == 'active' && record?['deviceId'] == deviceId;
   }
 
-  Future<void> clear(String deviceId) => _storage.delete(key: _deviceKey(deviceId));
+  Future<void> clear(String deviceId) =>
+      _storage.delete(key: _deviceKey(deviceId));
+
+  Future<String> signPending(
+    String deviceId,
+    String message,
+    String pin,
+  ) async {
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      throw StateError('PIN không hợp lệ.');
+    }
+    final record = await pending();
+    if (record == null ||
+        record['deviceId'] != deviceId ||
+        record['enrollmentMessage'] != message) {
+      throw StateError('Không tìm thấy yêu cầu kích hoạt Smart OTP.');
+    }
+    return _signRecord(record, message, pin, _save);
+  }
 
   Future<String> sign(String deviceId, String message, String pin) async {
-    if (!RegExp(r'^\d{6}$').hasMatch(pin)) throw StateError('PIN không hợp lệ.');
-    final record = await _readDevice(deviceId);
-    if (record == null || record['state'] != 'active' || record['deviceId'] != deviceId) {
-      throw StateError('Không tìm thấy khóa Smart OTP của thiết bị này. Hãy kích hoạt lại.');
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      throw StateError('PIN không hợp lệ.');
     }
+    final record = await _readDevice(deviceId);
+    if (record == null ||
+        record['state'] != 'active' ||
+        record['deviceId'] != deviceId) {
+      throw StateError(
+        'Không tìm thấy khóa Smart OTP của thiết bị này. Hãy kích hoạt lại.',
+      );
+    }
+    return _signRecord(
+      record,
+      message,
+      pin,
+      (record) => _saveDevice(deviceId, record),
+    );
+  }
+
+  Future<String> _signRecord(
+    Map<String, dynamic> record,
+    String message,
+    String pin,
+    Future<void> Function(Map<String, dynamic>) save,
+  ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final lockedUntil = (record['lockUntil'] as num? ?? 0).toInt();
     if (lockedUntil > now) {
-      throw StateError('Bạn đã nhập sai PIN quá nhiều lần. Thử lại sau 10 phút.');
+      throw StateError(
+        'Bạn đã nhập sai PIN quá nhiều lần. Thử lại sau 10 phút.',
+      );
     }
     if (lockedUntil != 0) {
       record.remove('lockUntil');
       record.remove('failedPins');
-      await _saveDevice(deviceId, record);
+      await save(record);
     }
     final encryptionKey = await _pbkdf.deriveKeyFromPassword(
-      password: pin, nonce: base64Decode(record['salt'] as String),
+      password: pin,
+      nonce: base64Decode(record['salt'] as String),
     );
     final box = SecretBox(
       base64Decode(record['cipher'] as String),
@@ -116,31 +172,41 @@ class SmartOtpKeyStore {
     );
     List<int> priv;
     try {
-      priv = Uint8List.fromList(await _aes.decrypt(box, secretKey: encryptionKey));
+      priv = Uint8List.fromList(
+        await _aes.decrypt(box, secretKey: encryptionKey),
+      );
     } on SecretBoxAuthenticationError {
-      final count=(record['failedPins'] as num? ?? 0).toInt()+1;
-      record['failedPins']=count;
-      if(count>=5) record['lockUntil']=now+600000;
-      await _saveDevice(deviceId, record);
-      throw StateError(count>=5
-          ? 'Smart OTP bị khóa 10 phút do nhập sai PIN.'
-          : 'PIN Smart OTP không đúng.');
+      final count = (record['failedPins'] as num? ?? 0).toInt() + 1;
+      record['failedPins'] = count;
+      if (count >= 5) record['lockUntil'] = now + 600000;
+      await save(record);
+      throw StateError(
+        count >= 5
+            ? 'Smart OTP bị khóa 10 phút do nhập sai PIN.'
+            : 'PIN Smart OTP không đúng.',
+      );
     }
     record.remove('failedPins');
     record.remove('lockUntil');
-    await _saveDevice(deviceId, record);
+    await save(record);
     try {
       final pair = SimpleKeyPairData(
         priv,
         publicKey: SimplePublicKey(
-          base64Decode(record['public'] as String), type: KeyPairType.ed25519,
+          base64Decode(record['public'] as String),
+          type: KeyPairType.ed25519,
         ),
         type: KeyPairType.ed25519,
       );
-      final signature = await _ed25519.sign(utf8.encode(message), keyPair: pair);
+      final signature = await _ed25519.sign(
+        utf8.encode(message),
+        keyPair: pair,
+      );
       return base64Encode(signature.bytes);
     } finally {
-      for (var i = 0; i < priv.length; i++) { priv[i] = 0; }
+      for (var i = 0; i < priv.length; i++) {
+        priv[i] = 0;
+      }
     }
   }
 

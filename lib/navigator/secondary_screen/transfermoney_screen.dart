@@ -1,7 +1,9 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/third_screen/bank_account_screen.dart';
+import 'package:app_do_an/navigator/qr/qr_scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/features/lucky_money/presentation/lucky_money_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/withdrawal_screen.dart';
@@ -16,11 +18,14 @@ class TransferMoneyScreen extends StatefulWidget {
 class _TransferMoneyScreenState extends State<TransferMoneyScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  List<PaymentAccount>? _recentRecipients;
+  bool _recentFailed = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _loadRecentRecipients();
   }
 
   @override
@@ -29,15 +34,58 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
     super.dispose();
   }
 
-  Future<void> _openAnPayTransfer() async {
+  Future<void> _loadRecentRecipients() async {
+    try {
+      final result = await AppServices.transaction.list(
+        type: 'INTERNAL_TRANSFER',
+        direction: 'OUT',
+        status: 'COMPLETED',
+      );
+      if (!mounted) return;
+      final recipients = <String, PaymentAccount>{};
+      for (final transaction in result.items) {
+        final code = transaction['counterpartyAccount']
+            ?.toString()
+            .trim()
+            .toUpperCase();
+        if (code == null || !RegExp(r'^ANP[0-9]{9}$').hasMatch(code)) continue;
+        recipients.putIfAbsent(
+          code,
+          () => PaymentAccount(
+            accountNumber: code,
+            name:
+                transaction['counterpartyName']?.toString() ??
+                'Người nhận AnPay',
+            provider: 'ANPAY Internal',
+          ),
+        );
+      }
+      setState(() {
+        _recentRecipients = recipients.values.take(5).toList();
+        _recentFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _recentFailed = true);
+    }
+  }
+
+  Future<void> _openAnPayTransfer({bool dialog = false}) async {
     AppLogger.action('TRANSFER: open AnPay transfer flow');
 
-    final recipientInput = await showDialog<String>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) => const _AnPayWalletDialog(),
-    );
+    final route = dialog
+        ? showDialog<PaymentAccount>(
+            context: context,
+            builder: (_) => const _AnPayRecipientPicker(dialog: true),
+          )
+        : Navigator.of(context).push<PaymentAccount>(
+            MaterialPageRoute(
+              builder: (_) => _AnPayRecipientPicker(
+                recentRecipients: _recentRecipients ?? const [],
+              ),
+            ),
+          );
 
+    final recipientInput = await route;
     if (!mounted || recipientInput == null) {
       AppLogger.warning('TRANSFER_UI', 'AnPay transfer dialog cancelled');
       return;
@@ -51,151 +99,174 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
     if (!mounted) return;
 
     AppLogger.action('TRANSFER: recipient entered', {
-      'recipient': AppLogger.mask(recipientInput),
+      'recipient': AppLogger.mask(recipientInput.accountNumber),
     });
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => TransferMoneyFormScreen(
-          account: PaymentAccount(
-            accountNumber: recipientInput,
-            name: 'Người nhận AnPay',
-            provider: 'ANPAY Internal',
-          ),
-        ),
-      ),
-    );
+    await _openAccount(recipientInput);
+  }
+
+  Future<void> _openAccount(PaymentAccount account) async {
+    await _open(TransferMoneyFormScreen(account: account));
+    if (mounted) await _loadRecentRecipients();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chuyển tiền'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 1,
-      ),
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+      appBar: AppBar(title: const Text('Chuyển tiền'), centerTitle: true),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Chọn nơi bạn muốn chuyển tiền đến.',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 14),
+            Row(
               children: [
                 _actionButton(
-                  Icons.account_balance_wallet,
+                  context,
+                  Icons.account_balance_wallet_outlined,
                   'Ví AnPay',
                   _openAnPayTransfer,
                 ),
+                const SizedBox(width: 10),
                 _actionButton(
+                  context,
                   Icons.qr_code_scanner,
                   'Quét QR',
-                  () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Dùng tab QR để quét mã AnPay.'),
-                    ),
-                  ),
-                ),
-                _actionButton(
-                  Icons.account_balance,
-                  'Rút tiền',
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const WithdrawalScreen()),
-                  ),
-                ),
-                _actionButton(
-                  Icons.card_giftcard,
-                  'Gửi Lì Xì',
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LuckyMoneyScreen()),
-                  ),
-                ),
-                _actionButton(
-                  Icons.account_balance_outlined,
-                  'Đến Ngân hàng',
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BankAccountScreen(),
-                    ),
-                  ),
+                  () => _open(const QRScanScreen(isTab: false)),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            color: Colors.white,
-            child: TabBar(
-              controller: _tabController,
-              labelColor: Colors.purple,
-              unselectedLabelColor: Colors.black54,
-              indicatorColor: Colors.purple,
-              tabs: const [
-                Tab(text: 'Người nhận gần đây'),
-                Tab(text: 'Mục yêu thích'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+            const SizedBox(height: 10),
+            Row(
               children: [
-                _emptyState(
-                  'Không tìm thấy người nhận gần đây',
-                  'Nhập mã ví hoặc số điện thoại AnPay để bắt đầu.',
+                _actionButton(
+                  context,
+                  Icons.account_balance_outlined,
+                  'Ngân hàng',
+                  () => _open(const BankAccountScreen()),
                 ),
-                _emptyState(
-                  'Chưa có mục yêu thích',
-                  'Danh sách người thụ hưởng ngân hàng nằm trong mục Đến Ngân hàng.',
+                const SizedBox(width: 10),
+                _actionButton(
+                  context,
+                  Icons.card_giftcard,
+                  'Lì xì',
+                  () => _open(const LuckyMoneyScreen()),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _unsupported(String feature) {
-    AppLogger.action('Unsupported transfer feature pressed', {
-      'feature': feature,
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$feature chưa có API nghiệp vụ hoàn chỉnh trên backend nên đang được khóa để tránh thay đổi số dư phía client.',
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => _open(const WithdrawalScreen()),
+              icon: const Icon(Icons.south_outlined),
+              label: const Text('Rút tiền về ngân hàng'),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              color: colors.surfaceContainerLowest,
+              child: Column(
+                children: [
+                  TabBar(
+                    controller: _tabController,
+                    tabs: const [
+                      Tab(text: 'Người nhận gần đây'),
+                      Tab(text: 'Mục yêu thích'),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: AnimatedBuilder(
+                      animation: _tabController,
+                      builder: (context, child) => _tabController.index == 0
+                          ? _recentRecipientList()
+                          : _emptyState(
+                              'Chưa có mục yêu thích',
+                              'Xem danh sách người thụ hưởng trong mục Ngân hàng.',
+                            ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _openAnPayTransfer(dialog: true),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Nhập mã ví hoặc số điện thoại'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _actionButton(IconData icon, String label, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        AppLogger.action('TRANSFER menu pressed', {'label': label});
-        onTap();
-      },
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: Colors.red.shade50,
-            child: Icon(icon, size: 28, color: Colors.purple),
+  Widget _recentRecipientList() {
+    final recipients = _recentRecipients;
+    if (_recentFailed) {
+      return TextButton(
+        onPressed: _loadRecentRecipients,
+        child: const Text('Không tải được người nhận gần đây. Thử lại'),
+      );
+    }
+    if (recipients == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (recipients.isEmpty) {
+      return _emptyState(
+        'Chưa có người nhận gần đây',
+        'Nhập mã ví hoặc số điện thoại để chuyển đến ví AnPay.',
+      );
+    }
+    return Column(
+      children: [
+        for (final account in recipients)
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+            title: Text(account.name),
+            subtitle: Text(account.accountNumber),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openAccount(account),
           ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: 62,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
+      ],
+    );
+  }
+
+  Future<void> _open(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  Widget _actionButton(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: () {
+          AppLogger.action('TRANSFER menu pressed', {'label': label});
+          onTap();
+        },
+        icon: Icon(icon, size: 22),
+        label: Text(label, textAlign: TextAlign.center),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: colors.surfaceContainerLowest,
+          side: BorderSide(color: colors.outlineVariant),
+          minimumSize: const Size(0, 60),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -230,14 +301,20 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
   }
 }
 
-class _AnPayWalletDialog extends StatefulWidget {
-  const _AnPayWalletDialog();
+class _AnPayRecipientPicker extends StatefulWidget {
+  const _AnPayRecipientPicker({
+    this.dialog = false,
+    this.recentRecipients = const [],
+  });
+
+  final bool dialog;
+  final List<PaymentAccount> recentRecipients;
 
   @override
-  State<_AnPayWalletDialog> createState() => _AnPayWalletDialogState();
+  State<_AnPayRecipientPicker> createState() => _AnPayRecipientPickerState();
 }
 
-class _AnPayWalletDialogState extends State<_AnPayWalletDialog> {
+class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   String? _validationError;
@@ -253,8 +330,9 @@ class _AnPayWalletDialogState extends State<_AnPayWalletDialog> {
     final value = _controller.text.trim().toUpperCase();
     final compact = value.replaceAll(RegExp(r'[\s().-]'), '');
     final isWallet = RegExp(r'^(?:ANP[0-9]{9}|[0-9]{9})$').hasMatch(compact);
-    final isPhone =
-        RegExp(r'^(?:0[0-9]{9}|(?:\+84|84|0084)[0-9]{9})$').hasMatch(compact);
+    final isPhone = RegExp(
+      r'^(?:0[0-9]{9}|(?:\+84|84|0084)[0-9]{9})$',
+    ).hasMatch(compact);
     if (!isWallet && !isPhone) {
       setState(() {
         _validationError = 'Nhập mã ví ANP + 9 số hoặc SĐT Việt Nam hợp lệ.';
@@ -265,7 +343,13 @@ class _AnPayWalletDialogState extends State<_AnPayWalletDialog> {
     // Remove focus first so the editable text/keyboard can cleanly detach
     // before the dialog route is popped.
     _focusNode.unfocus();
-    Navigator.of(context).pop(value);
+    Navigator.of(context).pop(
+      PaymentAccount(
+        accountNumber: value,
+        name: 'Người nhận AnPay',
+        provider: 'ANPAY Internal',
+      ),
+    );
   }
 
   void _cancel() {
@@ -275,41 +359,95 @@ class _AnPayWalletDialogState extends State<_AnPayWalletDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Chuyển nội bộ AnPay'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              labelText: 'Số tài khoản hoặc số điện thoại',
-              hintText: 'ANP123456789 / 0331234567',
-              errorText: _validationError,
-            ),
-            onChanged: (_) {
-              if (_validationError != null) {
-                setState(() => _validationError = null);
-              }
-            },
-            onSubmitted: (_) => _submit(),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'SĐT phải thuộc tài khoản AnPay. Không phải chuyển liên ngân hàng.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-        ],
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final input = TextField(
+      controller: _controller,
+      focusNode: _focusNode,
+      autofocus: widget.dialog,
+      textCapitalization: TextCapitalization.characters,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        labelText: 'Mã ví hoặc số điện thoại',
+        hintText: 'ANP123456789 / 0331234567',
+        errorText: _validationError,
+        filled: true,
+        fillColor: colors.surfaceContainerLowest,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      actions: [
-        TextButton(onPressed: _cancel, child: const Text('HỦY')),
-        ElevatedButton(onPressed: _submit, child: const Text('TIẾP TỤC')),
-      ],
+      onChanged: (_) {
+        if (_validationError != null) setState(() => _validationError = null);
+      },
+      onSubmitted: (_) => _submit(),
+    );
+    const hint = Text('Nhập mã ví hoặc số điện thoại đã đăng ký AnPay.');
+    final continueButton = FilledButton(
+      onPressed: _submit,
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+      child: const Text('Tiếp tục'),
+    );
+
+    if (widget.dialog) {
+      return AlertDialog(
+        title: const Text('Chuyển nội bộ AnPay'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [input, const SizedBox(height: 8), hint],
+        ),
+        actions: [
+          TextButton(onPressed: _cancel, child: const Text('Hủy')),
+          continueButton,
+        ],
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Chuyển đến ví AnPay'),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            Text('Chọn người nhận', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 12),
+            input,
+            const SizedBox(height: 8),
+            hint,
+            const SizedBox(height: 16),
+            continueButton,
+            const SizedBox(height: 24),
+            Text('Gần đây', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (widget.recentRecipients.isEmpty)
+              const Text('Chưa có người nhận gần đây.')
+            else
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: colors.surfaceContainerLowest,
+                child: Column(
+                  children: [
+                    for (final account in widget.recentRecipients)
+                      ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.person_outline),
+                        ),
+                        title: Text(account.name),
+                        subtitle: Text(account.accountNumber),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).pop(account),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
