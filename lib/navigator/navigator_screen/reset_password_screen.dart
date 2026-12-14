@@ -2,6 +2,8 @@ import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:flutter/material.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
+import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   final String resetToken;
@@ -14,7 +16,15 @@ class ResetPasswordScreen extends StatefulWidget {
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _passController = TextEditingController();
+  final _confirmController = TextEditingController();
   bool _loading = false;
+
+  @override
+  void dispose() {
+    _passController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
 
   String? _validatePassword(String value) {
     if (value.length < 8) return 'Mật khẩu phải có ít nhất 8 ký tự';
@@ -27,6 +37,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final error = _validatePassword(newPass);
     if (error != null) {
       _show(error);
+      return;
+    }
+    if (_confirmController.text != newPass) {
+      _show('Mật khẩu nhập lại không khớp');
       return;
     }
     setState(() => _loading = true);
@@ -52,26 +66,41 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Đặt lại mật khẩu')),
+      appBar: AppBar(title: const Text('Mật khẩu mới'), centerTitle: true),
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            TextField(
+            const AuthHeader(
+              showBrand: false,
+              title: 'Tạo mật khẩu mới',
+              description: 'Mật khẩu phải có ít nhất 8 ký tự.',
+            ),
+            const SizedBox(height: 16),
+            buildInput(
+              authLayout: true,
+              icon: const Icon(Icons.lock_outline),
               controller: _passController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu mới',
-                border: OutlineInputBorder(),
-              ),
+              obscure: true,
+              hint: 'Mật khẩu mới',
+            ),
+            buildInput(
+              authLayout: true,
+              icon: const Icon(Icons.lock_outline),
+              controller: _confirmController,
+              obscure: true,
+              hint: 'Nhập lại mật khẩu',
             ),
             const SizedBox(height: 20),
-            ElevatedButton(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(double.infinity, 52),
+              ),
               onPressed: _loading ? null : _resetPassword,
               child: _loading
                   ? const CircularProgressIndicator()
-                  : const Text('Đặt lại mật khẩu'),
+                  : const Text('Lưu mật khẩu'),
             ),
           ],
         ),

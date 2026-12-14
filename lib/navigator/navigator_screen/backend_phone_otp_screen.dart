@@ -6,6 +6,7 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/auth/data/phone_otp_models.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 class BackendPhoneOtpScreen extends StatefulWidget {
@@ -196,19 +197,18 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
     return PopScope(
       canPop: !_verifying,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Xác thực số điện thoại')),
+        appBar: AppBar(
+          title: const Text('Xác minh số điện thoại'),
+          centerTitle: true,
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const Icon(
-                  Icons.phonelink_lock_outlined,
-                  size: 80,
-                  color: Colors.blueAccent,
-                ),
-                const SizedBox(height: 24),
+                const AuthHeader(showBrand: false, title: 'Nhập mã OTP'),
+                const SizedBox(height: 16),
                 Text(
                   challenge == null
                       ? 'Đang tạo mã OTP cho $displayPhone'
@@ -283,20 +283,25 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
                     onCompleted: (_) => _confirmOtp(),
                     pinTheme: PinTheme(
                       shape: PinCodeFieldShape.box,
+                      activeColor: const Color(0xFF5734B5),
+                      selectedColor: const Color(0xFF5734B5),
+                      inactiveColor: const Color(0xFFD6CEE8),
                       borderRadius: BorderRadius.circular(8),
                       fieldHeight: 52,
-                      fieldWidth: 42,
+                      fieldWidth: (MediaQuery.sizeOf(context).width / 6 - 12)
+                          .clamp(24.0, 42.0)
+                          .toDouble(),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed:
                         _enteredOtp.length == 6 &&
                             !_verifying &&
                             _expiresSeconds > 0
                         ? _confirmOtp
                         : null,
-                    style: ElevatedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 52),
                     ),
                     child: _verifying
@@ -305,7 +310,7 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
                             height: 24,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('XÁC NHẬN'),
+                        : const Text('Xác nhận mã'),
                   ),
                   TextButton(
                     onPressed: _resendSeconds == 0 && !_sending && !_verifying

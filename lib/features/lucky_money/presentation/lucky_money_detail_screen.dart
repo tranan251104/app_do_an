@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/app_services.dart';
 import '../../../core/network/api_exception.dart';
 import '../data/lucky_money_repository.dart';
 import 'lucky_money_widgets.dart';
+import '../../smart_otp/presentation/smart_otp_flow.dart';
 
 class LuckyMoneyDetailScreen extends StatefulWidget {
   final String envelopeId;
@@ -22,22 +24,14 @@ class LuckyMoneyDetailScreen extends StatefulWidget {
 
 class _LuckyMoneyDetailScreenState extends State<LuckyMoneyDetailScreen> {
   LuckyMoneyRepository get _repo => widget.repository ?? AppServices.luckyMoney;
-  final _otp = TextEditingController();
   LuckyEnvelope? _envelope;
   String? _error;
   bool _loading = true, _busy = false;
-  DateTime? _resendAfter;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _otp.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -59,73 +53,85 @@ class _LuckyMoneyDetailScreenState extends State<LuckyMoneyDetailScreen> {
       ? error.message
       : 'Không thể kết nối dịch vụ lì xì. Vui lòng thử lại.';
 
+  Future<LuckyEnvelope?> _confirmWithSmartOtp() async {
+    final proof = await SmartOtpFlow.authorize(context, widget.envelopeId);
+    if (!mounted || proof == null) return null;
+    return _repo.confirm(widget.envelopeId, proof);
+  }
+
   Future<void> _act(String action) async {
     if (_busy) return;
-    if (action == 'confirm' && !RegExp(r'^\d{6}$').hasMatch(_otp.text)) return;
-    if (action == 'resend' &&
-        _resendAfter != null &&
-        DateTime.now().isBefore(_resendAfter!)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng chờ 60 giây trước khi gửi lại OTP.'),
-        ),
-      );
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final value = switch (action) {
-        'confirm' => await _repo.confirm(widget.envelopeId, _otp.text),
+        'confirm' => await _confirmWithSmartOtp(),
         'resend' => await _repo.resend(widget.envelopeId),
         _ => await _repo.open(widget.envelopeId),
       };
-      if (!mounted) return;
-      setState(() => _envelope = value);
-      if (action == 'resend') {
-        _resendAfter = DateTime.now().add(const Duration(seconds: 60));
-        _otp.clear();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã yêu cầu gửi lại OTP qua email.')),
-        );
-      }
+      if (mounted && value != null) setState(() => _envelope = value);
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
-      // A lost response may follow a committed send/open. Read the authoritative
-      // state before allowing the user to retry the same operation.
       try {
-        final current = await _repo.get(widget.envelopeId);
-        if (mounted) {
-          setState(() {
-            if (current.status != _envelope?.status) _error = null;
-            _envelope = current;
-          });
-        }
+        final state = await _repo.get(widget.envelopeId);
+        if (mounted) setState(() => _envelope = state);
       } catch (_) {
-        /* Keep the original actionable error. */
+        /* preserve original error */
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _backToList() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go('/lucky-money');
+    }
+  }
+
+  Future<void> _share(String message, BuildContext buttonContext) async {
+    final box = buttonContext.findRenderObject();
+    try {
+      await Share.share(
+        message,
+        sharePositionOrigin: box is RenderBox
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không mở được bảng chia sẻ.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = _envelope;
+    final theme = Theme.of(context);
+    final expired = e?.status == 'EXPIRED';
+    final received = e != null && !e.isSender && e.status == 'COMPLETED';
+    final needsAuth = e != null && e.isSender && e.status == 'AUTH_REQUIRED';
+    final title = expired
+        ? 'Phong bao hết hạn'
+        : needsAuth
+        ? 'Xác thực giao dịch'
+        : received
+        ? 'Lì xì đã nhận'
+        : e?.canOpen == true
+        ? 'Phong bao của bạn'
+        : 'Chi tiết phong bao';
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            } else {
-              context.go('/lucky-money');
-            }
-          },
-        ),
-        title: const Text('Phong bao lì xì'),
+        leading: BackButton(onPressed: _backToList),
+        centerTitle: true,
+        title: Text(title),
         actions: [
           IconButton(
             onPressed: _busy || _loading ? null : _load,
@@ -139,133 +145,118 @@ class _LuckyMoneyDetailScreenState extends State<LuckyMoneyDetailScreen> {
           : RefreshIndicator(
               onRefresh: _busy ? () async {} : _load,
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(20),
                 children: [
-                  if (_error != null)
+                  if (_error case final error?)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: Text(
-                        _error!,
-                        style: const TextStyle(color: Colors.red),
+                        error,
+                        style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ),
                   if (e == null)
-                    FilledButton(
-                      onPressed: _load,
-                      child: const Text('Thử lại'),
-                    ),
-                  if (e != null) ...[
-                    EnvelopeCard(
-                      template: e.template,
-                      greeting: e.greeting,
-                      recipient: e.isSender
-                          ? 'Gửi đến ${e.receiverName}'
-                          : 'Từ ${e.senderName}',
-                      amount: e.amount,
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      e.statusLabel,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                        color: Colors.deepPurple,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Mã phong bao: ${e.reference}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      e.isSender
-                          ? '${e.receiverName} · ${e.receiverWalletCode}'
-                          : '${e.senderName} · ${e.senderWalletCode}',
-                      textAlign: TextAlign.center,
-                    ),
-                    if (e.expiresAt != null && e.status == 'WAITING_OPEN') ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Hạn mở: ${luckyDate(e.expiresAt!)}',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (e.openedAt != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Đã nhận lúc ${luckyDate(e.openedAt!)}',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (e.status == 'OTP_REQUIRED' && e.isSender) ...[
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Nhập OTP được gửi qua email để gửi phong bao. Tiền chỉ được giữ sau khi xác nhận thành công.',
-                      ),
-                      if (e.otpExpiresAt != null)
-                        Text('OTP hết hạn: ${luckyDate(e.otpExpiresAt!)}'),
+                    FilledButton(onPressed: _load, child: const Text('Thử lại'))
+                  else ...[
+                    if (!needsAuth) ...[
+                      EnvelopeCard(template: e.template, greeting: e.greeting),
                       const SizedBox(height: 16),
-                      TextField(
-                        controller: _otp,
-                        enabled: !_busy,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Mã OTP',
-                          border: OutlineInputBorder(),
+                    ],
+                    Text(
+                      expired
+                          ? 'Phong bao này đã hết hạn.'
+                          : needsAuth
+                          ? 'Xác thực gửi lì xì'
+                          : received
+                          ? 'Bạn nhận được một món quà may mắn!'
+                          : e.canOpen
+                          ? 'Một điều may mắn đang chờ bạn.'
+                          : e.isSender && e.status == 'WAITING_OPEN'
+                          ? 'Đã gửi đến ${e.receiverName}'
+                          : e.statusLabel,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
+                    WalletTransactionDetails(
+                      details: [
+                        (
+                          e.isSender ? 'Người nhận' : 'Người gửi',
+                          e.isSender
+                              ? '${e.receiverName} • ${e.receiverWalletCode}'
+                              : '${e.senderName} • ${e.senderWalletCode}',
                         ),
-                        onChanged: (_) => setState(() {}),
+                        ('Trạng thái', e.statusLabel),
+                        if (e.amount case final amount?)
+                          (
+                            expired ? 'Số tiền hoàn lại' : 'Số tiền',
+                            luckyAmount(amount),
+                          ),
+                        if (e.expiresAt case final date?)
+                          if (expired || e.status == 'WAITING_OPEN')
+                            (
+                              expired ? 'Hết hạn lúc' : 'Hạn mở phong bao',
+                              luckyDate(date),
+                            ),
+                        if (e.openedAt case final date?)
+                          ('Thời gian nhận', luckyDate(date)),
+                        if (e.isSender && e.createdAt != null)
+                          ('Thời gian tạo', luckyDate(e.createdAt!)),
+                        ('Mã phong bao', e.reference),
+                      ],
+                    ),
+                    if (needsAuth) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Dùng PIN Smart OTP trên thiết bị để xác thực. Không chia sẻ mã xác thực với bất kỳ ai.',
+                      ),
+                      if (e.otpExpiresAt case final date?)
+                        Text('Xác thực hết hạn: ${luckyDate(date)}'),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _busy ? null : () => _act('confirm'),
+                        child: Text(_busy ? 'Đang xác nhận…' : 'Gửi lì xì'),
                       ),
                       TextButton(
                         onPressed: _busy ? null : () => _act('resend'),
-                        child: const Text('Gửi lại OTP'),
-                      ),
-                      FilledButton(
-                        onPressed: !_busy && _otp.text.length == 6
-                            ? () => _act('confirm')
-                            : null,
-                        child: Text(
-                          _busy ? 'Đang xác nhận…' : 'Xác nhận gửi lì xì',
-                        ),
+                        child: const Text('Làm mới xác thực'),
                       ),
                     ],
                     if (e.canOpen) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 20),
                       FilledButton(
                         onPressed: _busy ? null : () => _act('open'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB52438),
-                          padding: const EdgeInsets.all(18),
+                        child: Text(_busy ? 'Đang mở…' : 'Mở phong bao'),
+                      ),
+                    ],
+                    if (expired) ...[
+                      const SizedBox(height: 16),
+                      const Text('Số tiền đã được hoàn lại vào ví người gửi.'),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _backToList,
+                        child: const Text('Về danh sách lì xì'),
+                      ),
+                    ],
+                    if ((e.isSender &&
+                            ['WAITING_OPEN', 'COMPLETED'].contains(e.status)) ||
+                        received) ...[
+                      const SizedBox(height: 16),
+                      Builder(
+                        builder: (context) => OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _share(
+                                  received
+                                      ? 'Cảm ơn ${e.senderName} đã gửi lì xì cho mình!'
+                                      : e.greeting,
+                                  context,
+                                ),
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(
+                            received ? 'Gửi lời cảm ơn' : 'Chia sẻ lời chúc',
+                          ),
                         ),
-                        child: Text(_busy ? 'Đang mở…' : 'Mở lì xì'),
-                      ),
-                    ],
-                    if (e.isSender && e.status == 'WAITING_OPEN') ...[
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Đã gửi phong bao! Tiền đang được giữ, chờ người nhận mở. Nếu chưa mở sau 24 giờ, tiền sẽ tự hoàn về số dư khả dụng.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (e.status == 'EXPIRED') ...[
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Phong bao đã hết hạn. Số tiền đã được hoàn về ví người gửi.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (e.status == 'COMPLETED') ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        e.isSender
-                            ? 'Người nhận đã mở phong bao của bạn.'
-                            : 'Tiền lì xì đã được cộng vào ví AnPay của bạn.',
-                        textAlign: TextAlign.center,
                       ),
                     ],
                   ],

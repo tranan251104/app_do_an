@@ -5,6 +5,7 @@ import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/auth/data/email_otp_models.dart';
 import 'package:flutter/material.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 class EmailRegistrationOtpScreen extends StatefulWidget {
@@ -194,19 +195,15 @@ class _EmailRegistrationOtpScreenState
     return PopScope(
       canPop: !_verifying,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Xác thực email')),
+        appBar: AppBar(title: const Text('Xác minh email'), centerTitle: true),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const Icon(
-                  Icons.mark_email_read_outlined,
-                  size: 80,
-                  color: Colors.blueAccent,
-                ),
-                const SizedBox(height: 24),
+                const AuthHeader(showBrand: false, title: 'Kiểm tra hộp thư'),
+                const SizedBox(height: 16),
                 Text(
                   challenge == null
                       ? 'Đang gửi mã OTP tới $displayEmail'
@@ -281,20 +278,25 @@ class _EmailRegistrationOtpScreenState
                     onCompleted: (_) => _confirmOtp(),
                     pinTheme: PinTheme(
                       shape: PinCodeFieldShape.box,
+                      activeColor: const Color(0xFF5734B5),
+                      selectedColor: const Color(0xFF5734B5),
+                      inactiveColor: const Color(0xFFD6CEE8),
                       borderRadius: BorderRadius.circular(8),
                       fieldHeight: 52,
-                      fieldWidth: 42,
+                      fieldWidth: (MediaQuery.sizeOf(context).width / 6 - 12)
+                          .clamp(24.0, 42.0)
+                          .toDouble(),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed:
                         _enteredOtp.length == 6 &&
                             !_verifying &&
                             _expiresSeconds > 0
                         ? _confirmOtp
                         : null,
-                    style: ElevatedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 52),
                     ),
                     child: _verifying
@@ -303,7 +305,7 @@ class _EmailRegistrationOtpScreenState
                             height: 24,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('XÁC NHẬN'),
+                        : const Text('Xác minh email'),
                   ),
                   TextButton(
                     onPressed: _resendSeconds == 0 && !_sending && !_verifying

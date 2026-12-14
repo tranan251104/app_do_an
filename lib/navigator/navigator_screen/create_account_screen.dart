@@ -7,7 +7,7 @@ import 'package:app_do_an/navigator/navigator_screen/email_registration_otp_scre
 import 'package:app_do_an/navigator/navigator_screen/welcome_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
-import 'package:app_do_an/navigator/navigator_widget/social_button_widget.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -108,7 +108,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       }
 
       if (!mounted) return;
-      context.go('/profile');
+      context.go('/smart-otp/onboarding?next=profile');
     } on ApiException catch (e) {
       _show(e.message);
     } catch (e) {
@@ -128,110 +128,113 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 60),
-          child: Column(
-            children: [
-              const Text(
-                'AnPay',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blueAccent,
+      body: SafeArea(
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  screenLabel: _isPhoneMode
+                      ? 'Đăng ký bằng số điện thoại'
+                      : 'Tạo tài khoản',
+                  title: 'Bắt đầu với AnPay',
+                  description: 'Thông tin cơ bản để tạo ví điện tử.',
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _isPhoneMode
-                    ? 'Create an account (Phone)'.tr()
-                    : 'Create an account (Email)'.tr(),
-                style: const TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-              const SizedBox(height: 40),
-              buildInput(
-                icon: const Icon(Icons.person),
-                hint: 'First name',
-                controller: _firstNameController,
-              ),
-              buildInput(
-                icon: const Icon(Icons.person_outline),
-                hint: 'Last name',
-                controller: _lastNameController,
-              ),
-              const SizedBox(height: 16),
-              buildInput(
-                icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
-                hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
-                controller: _identifierController,
-                keyboardType: _isPhoneMode
-                    ? TextInputType.phone
-                    : TextInputType.emailAddress,
-              ),
-              buildInput(
-                icon: const Icon(Icons.lock_outline),
-                hint: 'Mật khẩu'.tr(),
-                controller: _passwordController,
-                obscure: true,
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _handleRegister,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blueAccent,
-                  minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 24),
+                buildInput(
+                  authLayout: true,
+                  icon: const Icon(Icons.person),
+                  hint: 'Họ',
+                  controller: _firstNameController,
+                ),
+                buildInput(
+                  authLayout: true,
+                  icon: const Icon(Icons.person_outline),
+                  hint: 'Tên',
+                  controller: _lastNameController,
+                ),
+                const SizedBox(height: 16),
+                buildInput(
+                  authLayout: true,
+                  icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
+                  hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
+                  controller: _identifierController,
+                  keyboardType: _isPhoneMode
+                      ? TextInputType.phone
+                      : TextInputType.emailAddress,
+                ),
+                buildInput(
+                  authLayout: true,
+                  icon: const Icon(Icons.lock_outline),
+                  hint: 'Mật khẩu'.tr(),
+                  controller: _passwordController,
+                  obscure: true,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _handleRegister,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5734B5),
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'ĐĂNG KÝ',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 30),
-              SocialButton(
-                mode: 'register',
-                isPhonePage: _isPhoneMode,
-                onToggleMode: () {
-                  setState(() {
-                    _isPhoneMode = !_isPhoneMode;
-                    _identifierController.clear();
-                  });
-                },
-              ),
-              const SizedBox(height: 32),
-              RichText(
-                text: TextSpan(
-                  text: 'Already have an account? '.tr(),
-                  style: const TextStyle(color: Colors.black),
-                  children: [
-                    TextSpan(
-                      text: 'Login'.tr(),
-                      style: const TextStyle(
-                        color: Colors.blueAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      recognizer: TapGestureRecognizer()
-                        ..onTap = () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const WelcomeScreen(fromLogin: true),
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                          'Tạo tài khoản',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
                         ),
-                    ),
-                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  label: Text(_isPhoneMode ? 'Email' : 'Số điện thoại'),
+                  icon: Icon(
+                    _isPhoneMode ? Icons.mail_outline : Icons.phone_outlined,
+                  ),
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          setState(() {
+                            _isPhoneMode = !_isPhoneMode;
+                            _identifierController.clear();
+                          });
+                        },
+                ),
+                const SizedBox(height: 20),
+                RichText(
+                  text: TextSpan(
+                    text: 'Already have an account? '.tr(),
+                    style: const TextStyle(color: Colors.black),
+                    children: [
+                      TextSpan(
+                        text: 'Login'.tr(),
+                        style: const TextStyle(
+                          color: Color(0xFF5734B5),
+                          fontWeight: FontWeight.bold,
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const WelcomeScreen(fromLogin: true),
+                            ),
+                          ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

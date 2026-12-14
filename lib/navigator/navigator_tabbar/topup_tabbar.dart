@@ -1,5 +1,6 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/model/promotion.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:app_do_an/navigator/service/partner_link_service.dart';
 import 'package:app_do_an/navigator/service/promotion_repository.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,7 @@ class _TopUpTabbarState extends State<TopUpTabbar>
     if (_tabController.index == 0) {
       promotions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } else {
-      promotions.sort((a, b) => a.validUntil.compareTo(b.validUntil));
+      promotions.sort((a, b) => a.validUntil!.compareTo(b.validUntil!));
     }
 
     return promotions;
@@ -110,14 +111,11 @@ class _TopUpTabbarState extends State<TopUpTabbar>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mã Giảm Giá'),
-        backgroundColor: Colors.purple,
+        title: const Text('Mã giảm giá'),
+        centerTitle: true,
         automaticallyImplyLeading: widget.showBackButton,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.yellow,
           tabs: const [
             Tab(text: 'Mới nhất'),
             Tab(text: 'Sắp hết hạn'),
@@ -148,13 +146,6 @@ class _TopUpTabbarState extends State<TopUpTabbar>
               onSelected: (_) {
                 setState(() => _selectedCategory = category);
               },
-              selectedColor: Colors.red.shade50,
-              side: BorderSide(
-                color: isSelected ? Colors.purple : Colors.transparent,
-              ),
-              labelStyle: TextStyle(
-                color: isSelected ? Colors.purple : Colors.black,
-              ),
             ),
           );
         }).toList(),
@@ -201,42 +192,192 @@ class _TopUpTabbarState extends State<TopUpTabbar>
   }
 
   Widget _promotionCard(Promotion promotion) {
+    final colors = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final remainingDays = promotion.remainingDaysAt(now);
-    final expiryDate = DateFormat('dd.MM.yyyy').format(promotion.validUntil);
+    final validUntil = promotion.validUntil;
+    final expiryLabel = validUntil == null
+        ? 'Không giới hạn thời gian'
+        : 'HSD: ${DateFormat('dd.MM.yyyy').format(validUntil)} · '
+              'Còn $remainingDays ngày';
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      elevation: 0,
+      color: colors.surfaceContainerLowest,
       child: ListTile(
-        leading: Icon(_iconFor(promotion.iconKey), color: Colors.purple),
-        title: Text(promotion.brand),
-        subtitle: Text(
-          '${promotion.description}\n'
-          'HSD: $expiryDate · Còn $remainingDays ngày',
+        leading: CircleAvatar(
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          child: Icon(_iconFor(promotion.iconKey)),
         ),
+        title: Text(promotion.brand),
+        subtitle: Text('${promotion.description}\n$expiryLabel'),
         isThreeLine: true,
-        trailing: ElevatedButton(
-          onPressed: () => _usePromotion(promotion),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.purple,
-            foregroundColor: Colors.white,
+        onTap: () => _openPromotionDetail(promotion, expiryLabel),
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+
+  Future<void> _openPromotionDetail(
+    Promotion promotion,
+    String expiryLabel,
+  ) async {
+    final use = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Chi tiết ưu đãi'),
+            centerTitle: true,
           ),
-          child: const Text('Dùng ngay'),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  promotion.brand,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                if (promotion.description.isNotEmpty)
+                  Text(promotion.description),
+                const SizedBox(height: 16),
+                WalletTransactionDetails(
+                  details: [
+                    ('Danh mục', promotion.category),
+                    ('Thời hạn', expiryLabel),
+                    if (promotion.note.isNotEmpty)
+                      ('Điều kiện', promotion.note),
+                    (
+                      'Cách sử dụng',
+                      promotion.demoBenefit == null
+                          ? 'Xem ưu đãi và điều kiện áp dụng tại đối tác.'
+                          : 'Dùng ưu đãi trong giao dịch mô phỏng.',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Dùng ưu đãi'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || use != true) return;
+    if (!promotion.isActiveAt(DateTime.now())) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Ưu đãi đã hết hạn.')));
+      return;
+    }
+    await _usePromotion(promotion);
+  }
+
+  Future<void> _usePromotion(Promotion promotion) async {
+    AppLogger.action('PROMOTION use pressed', {'brand': promotion.brand});
+    final benefit = promotion.demoBenefit;
+    if (benefit == null) {
+      await _openPartner(promotion.brand);
+      return;
+    }
+
+    const subtotal = 150000;
+    final discount = switch (benefit) {
+      DemoPromotionBenefit.percentage => subtotal * 10 ~/ 100,
+      DemoPromotionBenefit.fixedDiscount => 20000,
+      DemoPromotionBenefit.cashback => 0,
+    };
+    final cashback = benefit == DemoPromotionBenefit.cashback ? 10000 : 0;
+    final total = subtotal - discount;
+    final currency = NumberFormat.currency(
+      locale: 'vi_VN',
+      symbol: 'đ',
+      decimalDigits: 0,
+    );
+    var paid = false;
+    var openingPartner = false;
+    var partnerLinkFailed = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: Text(paid ? 'Thanh toán demo thành công' : 'Thanh toán demo'),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Đơn hàng mẫu tại ${promotion.brand}'),
+              const SizedBox(height: 12),
+              Text('Tạm tính: ${currency.format(subtotal)}'),
+              if (discount > 0) Text('Giảm giá: ${currency.format(discount)}'),
+              Text(
+                '${paid ? 'Đã thanh toán mô phỏng' : 'Tổng thanh toán'}: '
+                '${currency.format(total)}',
+              ),
+              if (cashback > 0)
+                Text('Hoàn tiền mô phỏng: ${currency.format(cashback)}'),
+              const SizedBox(height: 12),
+              const Text('Giao dịch mô phỏng. Số dư ví không thay đổi.'),
+              if (!paid)
+                TextButton.icon(
+                  onPressed: openingPartner
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            openingPartner = true;
+                            partnerLinkFailed = false;
+                          });
+                          var opened = false;
+                          try {
+                            opened = await PartnerLinkService.open(
+                              promotion.brand,
+                            );
+                          } finally {
+                            if (context.mounted) {
+                              setDialogState(() {
+                                openingPartner = false;
+                                partnerLinkFailed = !opened;
+                              });
+                            }
+                          }
+                        },
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Xem trang đối tác'),
+                ),
+              if (!paid && partnerLinkFailed)
+                const Text('Chưa mở được trang đối tác. Bạn có thể thử lại.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(paid ? 'Đóng' : 'Hủy'),
+            ),
+            if (!paid)
+              FilledButton(
+                onPressed: openingPartner
+                    ? null
+                    : () => setDialogState(() => paid = true),
+                child: const Text('Xác nhận mô phỏng'),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Future<void> _usePromotion(Promotion promotion) async {
-    AppLogger.action('PROMOTION use pressed', {'brand': promotion.brand});
-    final opened = await PartnerLinkService.open(promotion.brand);
+  Future<void> _openPartner(String brand) async {
+    final opened = await PartnerLinkService.open(brand);
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Không thể mở trang ${promotion.brand}. Vui lòng thử lại.',
-          ),
-        ),
+        SnackBar(content: Text('Không thể mở trang $brand. Vui lòng thử lại.')),
       );
     }
   }

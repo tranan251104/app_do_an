@@ -1,10 +1,11 @@
 import 'package:app_do_an/core/app_services.dart';
-import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/fourth_screen/result_screen.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pin_code_fields/pin_code_fields.dart';
+import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
 
 class OtpConfirmScreen extends StatefulWidget {
   final String transferId;
@@ -35,76 +36,27 @@ class OtpConfirmScreen extends StatefulWidget {
 }
 
 class _OtpConfirmScreenState extends State<OtpConfirmScreen> {
-  String _enteredOtp = '';
   bool _loading = false;
   bool _resending = false;
 
-  String get _tag => widget.external ? 'EXTERNAL_TRANSFER_UI' : 'TRANSFER_UI';
-
-  String get _otpInstruction {
-    if (widget.otpChannel == 'FCM_DEMO') {
-      return 'OTP demo đã được yêu cầu gửi qua thông báo đẩy FCM '
-          'đến thiết bị đăng nhập. Đây không phải SMS thật.';
-    }
-    if (widget.otpChannel == 'EMAIL' ||
-        (widget.otpChannel == null && widget.external)) {
-      return 'Nhập OTP được gửi tới email của bạn để xác nhận giao dịch.';
-    }
-    return 'Nhập OTP để Backend xác nhận giao dịch chuyển tiền.';
-  }
+  String get _otpInstruction =>
+      'Bấm Xác thực, nhập PIN Smart OTP trên thiết bị để ký giao dịch. '
+      'PIN không được gửi tới Backend.';
 
   Future<void> _verifyOtp() async {
-    AppLogger.action(
-      widget.external
-          ? 'EXTERNAL_TRANSFER: CONFIRM OTP button pressed'
-          : 'TRANSFER: CONFIRM OTP button pressed',
-      {
-        'transferId': AppLogger.mask(widget.transferId),
-        'otpLength': _enteredOtp.length,
-      },
-    );
-
-    if (_enteredOtp.length != 6 || _loading) {
-      AppLogger.warning(_tag, 'OTP confirm ignored', {
-        'otpLength': _enteredOtp.length,
-        'loading': _loading,
-      });
-      return;
-    }
-
+    if (_loading) return;
     setState(() => _loading = true);
     try {
-      AppLogger.repo(
-        _tag,
-        widget.external
-            ? 'Calling TransferRepository.confirmExternal'
-            : 'Calling TransferRepository.confirm',
-      );
-
+      final proof = await SmartOtpFlow.authorize(context, widget.transferId);
+      if (!mounted || proof == null) return;
       final result = widget.external
-          ? await AppServices.transfer.confirmExternal(
-              widget.transferId,
-              _enteredOtp,
-            )
-          : await AppServices.transfer.confirm(widget.transferId, _enteredOtp);
-
+          ? await AppServices.transfer.confirmExternal(widget.transferId, proof)
+          : await AppServices.transfer.confirm(widget.transferId, proof);
       final status = result['status']?.toString() ?? '';
       if (status != 'COMPLETED') {
-        AppLogger.warning(
-          _tag,
-          'Transfer confirm returned non-completed status',
-          {'status': status},
-        );
         _show('Giao dịch chưa hoàn tất: $status');
         return;
       }
-
-      AppLogger.success(_tag, 'Transfer completed; opening result screen', {
-        'status': status,
-        'amount': result['amount'],
-        'bank': result['bankName']?.toString(),
-      });
-
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -127,37 +79,19 @@ class _OtpConfirmScreenState extends State<OtpConfirmScreen> {
           ),
         ),
       );
-    } on ApiException catch (e, stackTrace) {
-      AppLogger.error(
-        _tag,
-        'OTP confirmation failed',
-        error: e,
-        stackTrace: stackTrace,
-        data: {'code': e.code, 'status': e.statusCode},
-      );
+    } on ApiException catch (e) {
       _show(e.message);
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        _tag,
-        'OTP confirmation failed unexpectedly',
-        error: e,
-        stackTrace: stackTrace,
+    } catch (_) {
+      _show(
+        'Không xác nhận được giao dịch. Hãy kiểm tra trạng thái trước khi thử lại.',
       );
-      _show('Không thể xác nhận giao dịch: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _resendOtp() async {
-    AppLogger.action(
-      widget.external
-          ? 'EXTERNAL_TRANSFER: RESEND OTP button pressed'
-          : 'TRANSFER: RESEND OTP button pressed',
-      {'transferId': AppLogger.mask(widget.transferId)},
-    );
     if (_resending) return;
-
     setState(() => _resending = true);
     try {
       if (widget.external) {
@@ -165,15 +99,8 @@ class _OtpConfirmScreenState extends State<OtpConfirmScreen> {
       } else {
         await AppServices.transfer.resendOtp(widget.transferId);
       }
-      AppLogger.success(_tag, 'Resend OTP request completed');
-      _show('Đã yêu cầu gửi lại OTP');
-    } on ApiException catch (e, stackTrace) {
-      AppLogger.error(
-        _tag,
-        'Resend OTP failed',
-        error: e,
-        stackTrace: stackTrace,
-      );
+      _show('Đã tạo lại yêu cầu xác thực Smart OTP.');
+    } on ApiException catch (e) {
       _show(e.message);
     } finally {
       if (mounted) setState(() => _resending = false);
@@ -189,95 +116,63 @@ class _OtpConfirmScreenState extends State<OtpConfirmScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final expiresText = widget.expiresAt == null
-        ? null
-        : DateFormat('HH:mm:ss').format(widget.expiresAt!.toLocal());
-
+    final theme = Theme.of(context);
+    final expiresAt = widget.expiresAt?.toLocal();
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
         title: Text(
-          widget.external ? 'Xác nhận chuyển ngân hàng' : 'Xác nhận OTP',
+          widget.external ? 'Xác thực chuyển khoản' : 'Xác thực giao dịch',
         ),
       ),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(24),
-        child: Column(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            if (widget.external)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 18),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'MÔ PHỎNG: OTP đúng sẽ làm Backend trừ tiền khỏi ví AnPay demo. Không có tiền thật được chuyển tới ngân hàng.',
-                  style: TextStyle(
-                    color: Colors.deepPurple,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            Text(_otpInstruction, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            if (widget.external && widget.bankName != null)
-              Text(
-                widget.bankName!,
-                style: const TextStyle(
-                  color: Colors.deepPurple,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
             Text(
-              '${widget.receiverName} · ${widget.receiverWalletCode}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
+              'Xác thực bằng Smart OTP',
+              style: theme.textTheme.headlineSmall,
             ),
-            if (widget.reference.isNotEmpty)
-              Text(
-                'Mã GD: ${widget.reference}',
-                style: const TextStyle(color: Colors.grey),
-              ),
-            if (expiresText != null)
-              Text(
-                'OTP hết hạn lúc $expiresText',
-                style: const TextStyle(color: Colors.grey),
-              ),
-            const SizedBox(height: 32),
-            PinCodeTextField(
-              appContext: context,
-              length: 6,
-              keyboardType: TextInputType.number,
-              onChanged: (value) => setState(() => _enteredOtp = value),
-              pinTheme: PinTheme(
-                shape: PinCodeFieldShape.box,
-                borderRadius: BorderRadius.circular(12),
-              ),
+            const SizedBox(height: 8),
+            Text(_otpInstruction),
+            const SizedBox(height: 16),
+            WalletTransactionDetails(
+              details: [
+                ('Người nhận', widget.receiverName),
+                ('Tài khoản nhận', widget.receiverWalletCode),
+                if (widget.external && widget.bankName != null)
+                  ('Ngân hàng', widget.bankName!),
+                ('Số tiền', formatWalletAmount(widget.amount)),
+                if (widget.reference.isNotEmpty)
+                  ('Mã giao dịch', widget.reference),
+              ],
             ),
-            const SizedBox(height: 20),
+            if (widget.external) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Đây là giao dịch mô phỏng. Ngân hàng không nhận tiền thật.',
+              ),
+            ],
+            if (expiresAt != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Yêu cầu xác thực hết hạn lúc ${DateFormat('HH:mm:ss').format(expiresAt)}',
+              ),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _loading ? null : _verifyOtp,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+              child: _loading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Xác thực giao dịch'),
+            ),
             TextButton(
               onPressed: _resending ? null : _resendOtp,
-              child: Text(_resending ? 'Đang gửi lại...' : 'Gửi lại OTP'),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _enteredOtp.length == 6 && !_loading
-                  ? _verifyOtp
-                  : null,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 55),
-              ),
-              child: _loading
-                  ? const CircularProgressIndicator()
-                  : Text(
-                      widget.external
-                          ? 'XÁC NHẬN MÔ PHỎNG'
-                          : 'XÁC NHẬN CHUYỂN TIỀN',
-                    ),
+              child: Text(_resending ? 'Đang làm mới…' : 'Làm mới xác thực'),
             ),
           ],
         ),

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -9,10 +11,7 @@ import 'package:go_router/go_router.dart';
 class WalletNumberScreen extends StatefulWidget {
   final bool finishToLogin;
 
-  const WalletNumberScreen({
-    super.key,
-    this.finishToLogin = true,
-  });
+  const WalletNumberScreen({super.key, this.finishToLogin = true});
 
   @override
   State<WalletNumberScreen> createState() => _WalletNumberScreenState();
@@ -20,13 +19,14 @@ class WalletNumberScreen extends StatefulWidget {
 
 class _WalletNumberScreenState extends State<WalletNumberScreen> {
   final _controller = TextEditingController();
+  late final _profile = AppServices.user.me();
   bool _checking = false;
   bool _submitting = false;
   bool? _available;
   String? _checkedCode;
   String? _message;
 
-  static const _suggestions = <String>[
+  static const _preferredNumbers = <String>[
     '686868686',
     '888888888',
     '123456789',
@@ -34,6 +34,70 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
     '111122222',
     '246824688',
   ];
+  final _suggestions = <String>[];
+  final _unavailableNumbers = <String>{};
+  final _randomNumbers = Random();
+  bool _loadingSuggestions = false;
+  bool _suggestionsFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSuggestions();
+  }
+
+  Future<void> _loadSuggestions() async {
+    if (_loadingSuggestions || !mounted) return;
+    setState(() {
+      _loadingSuggestions = true;
+      _suggestionsFailed = false;
+    });
+    final tried = {..._suggestions, ..._unavailableNumbers};
+    final preferred = _preferredNumbers.where(tried.add).toList();
+    try {
+      for (var batch = 0; batch < 4; batch++) {
+        final count = _preferredNumbers.length - _suggestions.length;
+        if (count <= 0) break;
+        final candidates = <String>[];
+        while (candidates.length < count && candidates.length < 3) {
+          if (preferred.isNotEmpty) {
+            candidates.add(preferred.removeAt(0));
+          } else {
+            final digits = (100000000 + _randomNumbers.nextInt(900000000))
+                .toString();
+            if (tried.add(digits)) candidates.add(digits);
+          }
+        }
+        final results = await Future.wait(
+          candidates.map(AppServices.wallet.checkAccountNumber),
+        );
+        if (!mounted) return;
+        setState(() {
+          for (final (index, digits) in candidates.indexed) {
+            if (results[index]['available'] == true) {
+              if (!_unavailableNumbers.contains(digits)) {
+                _suggestions.add(digits);
+              }
+            } else if (results[index]['available'] == false) {
+              _unavailableNumbers.add(digits);
+            }
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _suggestionsFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingSuggestions = false);
+    }
+  }
+
+  void _hideUnavailableSuggestion(String digits) {
+    _unavailableNumbers.add(digits);
+    if (mounted && _suggestions.contains(digits)) {
+      setState(() => _suggestions.remove(digits));
+      _loadSuggestions();
+    }
+  }
 
   @override
   void dispose() {
@@ -52,10 +116,9 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       return;
     }
 
-    AppLogger.action(
-      'WALLET_NUMBER check pressed',
-      {'candidate': 'ANP***${digits.substring(6)}'},
-    );
+    AppLogger.action('WALLET_NUMBER check pressed', {
+      'candidate': 'ANP***${digits.substring(6)}',
+    });
     setState(() {
       _checking = true;
       _message = null;
@@ -64,12 +127,16 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       final data = await AppServices.wallet.checkAccountNumber(digits);
       if (!mounted) return;
       setState(() {
-        _available = data['available'] == true;
+        final available = data['available'];
+        _available = available is bool ? available : null;
         _checkedCode = data['walletCode']?.toString();
         _message = _available == true
             ? 'Số tài khoản này đang khả dụng.'
-            : 'Số tài khoản này đã có người sử dụng.';
+            : _available == false
+            ? 'Số tài khoản này đã có người sử dụng.'
+            : 'Chưa kiểm tra được số tài khoản. Vui lòng thử lại.';
       });
+      if (_available == false) _hideUnavailableSuggestion(digits);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -89,10 +156,9 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       if (!mounted || _available != true) return;
     }
 
-    AppLogger.action(
-      'WALLET_NUMBER claim pressed',
-      {'candidate': 'ANP***${digits.substring(6)}'},
-    );
+    AppLogger.action('WALLET_NUMBER claim pressed', {
+      'candidate': 'ANP***${digits.substring(6)}',
+    });
     setState(() => _submitting = true);
     try {
       final wallet = await AppServices.wallet.claimAccountNumber(digits);
@@ -104,6 +170,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
         _available = e.code == 'WALLET_NUMBER_TAKEN' ? false : _available;
         _message = e.message;
       });
+      if (e.code == 'WALLET_NUMBER_TAKEN') _hideUnavailableSuggestion(digits);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -124,11 +191,11 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
   }
 
   Future<void> _finish(String walletCode) async {
-    AppLogger.success(
-      'WALLET_NUMBER_UI',
-      'Account number setup completed',
-      {'walletCode': walletCode.length >= 6 ? '${walletCode.substring(0, 3)}***${walletCode.substring(walletCode.length - 3)}' : '***'},
-    );
+    AppLogger.success('WALLET_NUMBER_UI', 'Account number setup completed', {
+      'walletCode': walletCode.length >= 6
+          ? '${walletCode.substring(0, 3)}***${walletCode.substring(walletCode.length - 3)}'
+          : '***',
+    });
 
     await showDialog<void>(
       context: context,
@@ -176,7 +243,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       if (!mounted) return;
       context.go('/welcome');
     } else {
-      context.go('/main?fromLogin=true');
+      context.go('/smart-otp/onboarding?next=main');
     }
   }
 
@@ -187,11 +254,14 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       _checkedCode = null;
       _message = null;
     });
+    _check();
   }
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -199,7 +269,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
     final busy = _checking || _submitting;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chọn số tài khoản AnPay'),
+        title: const Text('Thiết lập ví'),
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
@@ -208,30 +278,58 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.deepPurple.shade500, Colors.blueAccent],
-                  ),
-                  borderRadius: BorderRadius.circular(22),
+              Text(
+                'Thiết lập ví AnPay',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 34),
-                    SizedBox(height: 14),
-                    Text(
-                      'Số tài khoản của riêng bạn',
-                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text('Tạo mã ví ANP cá nhân để nhận và chuyển tiền.'),
+              const SizedBox(height: 14),
+              FutureBuilder<Map<String, dynamic>>(
+                future: _profile,
+                builder: (context, snapshot) {
+                  final profile = snapshot.data;
+                  if (profile == null) return const SizedBox.shrink();
+                  final hasEmail =
+                      (profile['email']?.toString().trim() ?? '').isNotEmpty;
+                  final hasPhone = profile['phoneVerified'] == true;
+                  if (!hasEmail && !hasPhone) return const SizedBox.shrink();
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    elevation: 0,
+                    child: Column(
+                      children: [
+                        if (hasEmail)
+                          const ListTile(
+                            leading: Icon(Icons.mail_outline),
+                            title: Text('Email'),
+                            subtitle: Text('Email đã liên kết'),
+                          ),
+                        if (hasPhone)
+                          const ListTile(
+                            leading: Icon(Icons.verified_outlined),
+                            title: Text('Số điện thoại'),
+                            subtitle: Text('Số điện thoại đã xác minh'),
+                          ),
+                      ],
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Dùng số ANP này để nhận và chuyển tiền nội bộ. Mỗi số chỉ thuộc về một tài khoản.',
-                      style: TextStyle(color: Colors.white70, height: 1.4),
-                    ),
-                  ],
+                  );
+                },
+              ),
+              Card(
+                margin: EdgeInsets.zero,
+                color: Theme.of(context).colorScheme.surface,
+                child: const ListTile(
+                  leading: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: Color(0xFF5734B5),
+                  ),
+                  title: Text('Ví điện tử'),
+                  subtitle: Text(
+                    'Tạo mã ví ANP của bạn để nhận và chuyển tiền nội bộ.',
+                  ),
                 ),
               ),
               const SizedBox(height: 26),
@@ -264,16 +362,25 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                 },
                 decoration: InputDecoration(
                   prefixText: 'ANP  ',
-                  prefixStyle: const TextStyle(fontWeight: FontWeight.w800, color: Colors.deepPurple),
+                  prefixStyle: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Colors.deepPurple,
+                  ),
                   hintText: '686868686',
                   counterText: '',
                   filled: true,
                   fillColor: Colors.grey.shade50,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   suffixIcon: _checking
                       ? const Padding(
                           padding: EdgeInsets.all(13),
-                          child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         )
                       : IconButton(
                           onPressed: busy ? null : _check,
@@ -291,13 +398,13 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                       _available == true
                           ? Icons.check_circle
                           : _available == false
-                              ? Icons.cancel
-                              : Icons.info_outline,
+                          ? Icons.cancel
+                          : Icons.info_outline,
                       color: _available == true
                           ? Colors.green
                           : _available == false
-                              ? Colors.red
-                              : Colors.orange,
+                          ? Colors.red
+                          : Colors.orange,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -306,6 +413,11 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                 ),
               ],
               const SizedBox(height: 16),
+              if (_suggestions.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Số gợi ý còn trống'),
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -313,11 +425,26 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                     .map(
                       (digits) => ActionChip(
                         label: Text('ANP$digits'),
-                        onPressed: busy ? null : () => _selectSuggestion(digits),
+                        onPressed: busy
+                            ? null
+                            : () => _selectSuggestion(digits),
                       ),
                     )
                     .toList(),
               ),
+              if (_loadingSuggestions)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Đang kiểm tra số gợi ý…'),
+                )
+              else if (_suggestionsFailed ||
+                  _suggestions.length < _preferredNumbers.length)
+                TextButton(
+                  onPressed: busy ? null : _loadSuggestions,
+                  child: Text(
+                    _suggestions.isEmpty ? 'Tải số gợi ý' : 'Tìm thêm số gợi ý',
+                  ),
+                ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -326,11 +453,23 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     backgroundColor: Colors.deepPurple,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   child: _submitting
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text('ĐĂNG KÝ SỐ NÀY', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'ĐĂNG KÝ SỐ NÀY',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                 ),
               ),
               const SizedBox(height: 28),
@@ -339,7 +478,10 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                   Expanded(child: Divider(color: Colors.grey.shade300)),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('HOẶC', style: TextStyle(color: Colors.black45, fontSize: 12)),
+                    child: Text(
+                      'HOẶC',
+                      style: TextStyle(color: Colors.black45, fontSize: 12),
+                    ),
                   ),
                   Expanded(child: Divider(color: Colors.grey.shade300)),
                 ],
@@ -348,7 +490,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: const Color(0xFFF1EBFC),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -356,9 +498,15 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.casino_outlined, color: Colors.blueAccent),
+                        Icon(Icons.casino_outlined, color: Color(0xFF5734B5)),
                         SizedBox(width: 10),
-                        Text('Nhận số ngẫu nhiên', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text(
+                          'Nhận số ngẫu nhiên',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),

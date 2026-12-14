@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/app_services.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/paged_result.dart';
+import '../../../navigator/navigator_widget/anpay_empty_state.dart';
 import '../data/lucky_money_repository.dart';
 import 'lucky_money_create_screen.dart';
 import 'lucky_money_detail_screen.dart';
@@ -11,14 +12,17 @@ import 'lucky_money_widgets.dart';
 
 class LuckyMoneyScreen extends StatefulWidget {
   final LuckyMoneyRepository? repository;
-  const LuckyMoneyScreen({super.key, this.repository});
+  final String? _initialBox;
+  const LuckyMoneyScreen({super.key, this.repository}) : _initialBox = null;
+  const LuckyMoneyScreen._box({this.repository, required String box})
+    : _initialBox = box;
   @override
   State<LuckyMoneyScreen> createState() => _LuckyMoneyScreenState();
 }
 
 class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
   LuckyMoneyRepository get _repo => widget.repository ?? AppServices.luckyMoney;
-  String _box = 'received';
+  late final String _box = widget._initialBox ?? 'received';
   final List<LuckyEnvelope> _items = [];
   PagedResult<LuckyEnvelope>? _page;
   bool _loading = true;
@@ -28,7 +32,7 @@ class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget._initialBox != null) _load();
   }
 
   Future<void> _load({bool more = false}) async {
@@ -64,15 +68,19 @@ class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
   }
 
   Future<void> _create() async {
-    await Navigator.of(context).push(
+    final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => LuckyMoneyCreateScreen(repository: _repo),
       ),
     );
-    if (!mounted) return;
-    setState(() => _box = 'sent');
-    await _load();
+    if (mounted && created == true) await _openBox('sent');
   }
+
+  Future<void> _openBox(String box) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => LuckyMoneyScreen._box(repository: _repo, box: box),
+    ),
+  );
 
   Future<void> _detail(LuckyEnvelope e) async {
     await Navigator.of(context).push(
@@ -87,7 +95,14 @@ class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Lì xì cá nhân'),
+      centerTitle: true,
+      title: Text(
+        widget._initialBox == null
+            ? 'Lì xì cá nhân'
+            : _box == 'sent'
+            ? 'Lì xì đã gửi'
+            : 'Lì xì đã nhận',
+      ),
       leading: BackButton(
         onPressed: () {
           if (Navigator.of(context).canPop()) {
@@ -98,115 +113,130 @@ class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
         },
       ),
     ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: Column(
+    body: widget._initialBox == null
+        ? _overview(context)
+        : Column(
             children: [
-              const EnvelopeCard(
-                template: 'PROSPERITY',
-                greeting: 'Trao lời chúc, gửi may mắn đến người thương.',
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  _box == 'sent'
+                      ? 'Theo dõi trạng thái từng phong bao.'
+                      : 'Những phong bao được gửi đến bạn.',
+                ),
               ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _create,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Gửi lì xì'),
+              const SizedBox(height: 8),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (_error != null) ...[
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                        TextButton(
+                          onPressed: () => _load(more: _items.isNotEmpty),
+                          child: const Text('Thử lại'),
+                        ),
+                      ],
+                      if (!_loading && _error == null && _items.isEmpty)
+                        AnPayEmptyState(
+                          icon: Icons.card_giftcard,
+                          title: _box == 'sent'
+                              ? 'Chưa gửi phong bao nào'
+                              : 'Chưa nhận phong bao nào',
+                          description: _box == 'sent'
+                              ? 'Phong bao bạn gửi sẽ xuất hiện tại đây.'
+                              : 'Lì xì mới sẽ xuất hiện tại đây.',
+                        ),
+                      for (final e in _items)
+                        Card(
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  (envelopeTemplates[e.template] ??
+                                          envelopeTemplates.values.first)
+                                      .$2,
+                              child: const Icon(
+                                Icons.card_giftcard,
+                                color: Color(0xFFFFD77A),
+                              ),
+                            ),
+                            title: Text(
+                              e.isSender ? e.receiverName : e.senderName,
+                            ),
+                            subtitle: Text(
+                              '${e.statusLabel}\n${e.isSender ? e.receiverWalletCode : e.greeting}',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            isThreeLine: true,
+                            trailing: Text(
+                              e.amount == null
+                                  ? 'Mở xem'
+                                  : luckyAmount(e.amount!),
+                            ),
+                            onTap: () => _detail(e),
+                          ),
+                        ),
+                      if (_loading)
+                        const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: CircularProgressIndicator(),
+                          ),
+                        ),
+                      if (!_loading && _page?.hasMore == true)
+                        TextButton(
+                          onPressed: () => _load(more: true),
+                          child: const Text('Xem thêm'),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
+  );
+
+  Widget _overview(BuildContext context) => SafeArea(
+    child: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const EnvelopeCard(
+          template: 'PROSPERITY',
+          greeting: 'Trao lời chúc, gửi may mắn đến người thương.',
         ),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(
-              value: 'received',
-              label: Text('Đã nhận'),
-              icon: Icon(Icons.mark_email_unread_outlined),
-            ),
-            ButtonSegment(
-              value: 'sent',
-              label: Text('Đã gửi'),
-              icon: Icon(Icons.outgoing_mail),
-            ),
-          ],
-          selected: {_box},
-          onSelectionChanged: (value) {
-            setState(() => _box = value.first);
-            _load();
-          },
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_error != null) ...[
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                  TextButton(
-                    onPressed: () => _load(more: _items.isNotEmpty),
-                    child: const Text('Thử lại'),
-                  ),
-                ],
-                if (!_loading && _error == null && _items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _box == 'sent'
-                          ? 'Bạn chưa gửi phong bao nào. Gửi lời chúc đầu tiên ngay nhé!'
-                          : 'Chưa có phong bao nào. Lì xì mới sẽ xuất hiện tại đây.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                for (final e in _items)
-                  Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            (envelopeTemplates[e.template] ??
-                                    envelopeTemplates.values.first)
-                                .$2,
-                        child: const Icon(
-                          Icons.card_giftcard,
-                          color: Color(0xFFFFD77A),
-                        ),
-                      ),
-                      title: Text(e.isSender ? e.receiverName : e.senderName),
-                      subtitle: Text(
-                        '${e.statusLabel}\n${e.isSender ? e.receiverWalletCode : e.senderWalletCode}',
-                      ),
-                      isThreeLine: true,
-                      trailing: Text(
-                        e.amount == null ? 'Mở xem' : luckyAmount(e.amount!),
-                      ),
-                      onTap: () => _detail(e),
-                    ),
-                  ),
-                if (_loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator(),
-                    ),
-                  ),
-                if (!_loading && _page?.hasMore == true)
-                  TextButton(
-                    onPressed: () => _load(more: true),
-                    child: const Text('Xem thêm'),
-                  ),
-              ],
+        const SizedBox(height: 16),
+        for (final (box, title, subtitle, icon) in const [
+          (
+            'received',
+            'Đã nhận',
+            'Xem phong bao được gửi đến bạn',
+            Icons.mark_email_unread_outlined,
+          ),
+          ('sent', 'Đã gửi', 'Theo dõi phong bao đã gửi', Icons.outgoing_mail),
+        ])
+          Card(
+            elevation: 0,
+            child: ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              subtitle: Text(subtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openBox(box),
             ),
           ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _create,
+          icon: const Icon(Icons.add),
+          label: const Text('Gửi lì xì'),
         ),
       ],
     ),

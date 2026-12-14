@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:app_do_an/core/app_services.dart';
+import 'package:app_do_an/core/network/api_exception.dart';
 
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
@@ -17,10 +18,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   void initState() {
     super.initState();
-    // Welcome message
     _messages.add({
       'role': 'ai',
-      'text': 'Xin chào! Tôi có thể giúp gì cho bạn hôm nay?',
+      'text':
+          'Bạn có thể hỏi số dư, giao dịch gần đây, cách lập ngân sách, '
+          'tiết kiệm, quản lý chi tiêu hoặc an toàn giao dịch. '
+          'Vui lòng tránh nhập OTP, mật khẩu, mã PIN và số tài khoản.',
     });
   }
 
@@ -66,7 +69,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
         setState(() {
           _messages.add({
             'role': 'error',
-            'text': 'Đã xảy ra lỗi khi kết nối. Vui lòng thử lại sau.\nChi tiết: $e'
+            'text': e is ApiException
+                ? e.message
+                : 'Trợ lý tạm thời chưa trả lời được. Vui lòng thử lại sau.',
           });
         });
       }
@@ -80,19 +85,27 @@ class _AiChatScreenState extends State<AiChatScreen> {
     }
   }
 
-  Widget _buildMessageBubble(Map<String, dynamic> message) {
+  Widget _buildMessageBubble(
+    BuildContext context,
+    Map<String, dynamic> message,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final isUser = message['role'] == 'user';
     final isError = message['role'] == 'error';
 
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .82,
+        ),
         margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
         decoration: BoxDecoration(
           color: isError
-              ? Colors.red.shade100
-              : (isUser ? Colors.purple : Colors.grey.shade200),
+              ? colors.errorContainer
+              : (isUser ? colors.primary : colors.surfaceContainerLowest),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -100,13 +113,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
             bottomRight: Radius.circular(isUser ? 0 : 16),
           ),
         ),
-        child: Text(
+        child: SelectableText(
           message['text'],
-          style: TextStyle(
+          style: theme.textTheme.bodyMedium?.copyWith(
             color: isError
-                ? Colors.red.shade900
-                : (isUser ? Colors.white : Colors.black87),
-            fontSize: 16,
+                ? colors.onErrorContainer
+                : (isUser ? colors.onPrimary : colors.onSurface),
+            height: 1.45,
           ),
         ),
       ),
@@ -115,23 +128,18 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Trợ lý AI'),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Trợ lý AI'), centerTitle: true),
       body: Column(
         children: [
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
-                return _buildMessageBubble(_messages[index]);
+                return _buildMessageBubble(context, _messages[index]);
               },
             ),
           ),
@@ -143,56 +151,51 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 child: SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.purple,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
             ),
           const Divider(height: 1),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  offset: const Offset(0, -2),
-                  blurRadius: 4,
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _textController,
-                    decoration: InputDecoration(
-                      hintText: 'Nhập tin nhắn...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+          ColoredBox(
+            color: colors.surfaceContainerLowest,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _textController,
+                        decoration: InputDecoration(
+                          hintText: 'Nhập tin nhắn…',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          filled: true,
+                          fillColor: colors.surfaceContainerHigh,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                        ),
+                        onSubmitted: (_) => _sendMessage(),
                       ),
                     ),
-                    onSubmitted: (_) => _sendMessage(),
-                  ),
+                    const SizedBox(width: 8),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _textController,
+                      builder: (context, value, child) => FilledButton(
+                        onPressed: _isLoading || value.text.trim().isEmpty
+                            ? null
+                            : _sendMessage,
+                        child: const Text('Gửi'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  backgroundColor: Colors.purple,
-                  child: IconButton(
-                    icon: const Icon(Icons.send, color: Colors.white),
-                    onPressed: _isLoading ? null : _sendMessage,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

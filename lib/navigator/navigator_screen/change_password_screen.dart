@@ -1,6 +1,7 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
 import 'package:flutter/material.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -15,12 +16,30 @@ class ChangePasswordScreen extends StatefulWidget {
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _oldPassController = TextEditingController();
   final _newPassController = TextEditingController();
+  final _confirmPassController = TextEditingController();
   bool _loading = false;
+
+  @override
+  void dispose() {
+    _oldPassController.dispose();
+    _newPassController.dispose();
+    _confirmPassController.dispose();
+    super.dispose();
+  }
 
   Future<void> _changePassword() async {
     AppLogger.action('CHANGE PASSWORD button pressed');
+    if (_loading) return;
+    if (_oldPassController.text.isEmpty) {
+      _show('Nhập mật khẩu hiện tại');
+      return;
+    }
     if (_newPassController.text.length < 8) {
       _show('Mật khẩu mới phải có ít nhất 8 ký tự');
+      return;
+    }
+    if (_confirmPassController.text != _newPassController.text) {
+      _show('Mật khẩu nhập lại không khớp');
       return;
     }
     setState(() => _loading = true);
@@ -49,35 +68,51 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Đổi mật khẩu')),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      appBar: AppBar(title: const Text('Đổi mật khẩu'), centerTitle: true),
+      body: SafeArea(
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(16),
           children: [
-            TextField(
-              controller: _oldPassController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu hiện tại',
-                border: OutlineInputBorder(),
-              ),
+            Text(
+              'Cập nhật mật khẩu',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _newPassController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu mới',
-                border: OutlineInputBorder(),
-              ),
+            buildInput(
+              authLayout: true,
+              icon: const Icon(Icons.lock_outline),
+              controller: _oldPassController,
+              obscure: true,
+              hint: 'Mật khẩu hiện tại',
             ),
+            const SizedBox(height: 12),
+            buildInput(
+              authLayout: true,
+              icon: const Icon(Icons.lock_outline),
+              controller: _newPassController,
+              obscure: true,
+              hint: 'Mật khẩu mới',
+            ),
+            buildInput(
+              authLayout: true,
+              icon: const Icon(Icons.lock_outline),
+              controller: _confirmPassController,
+              obscure: true,
+              hint: 'Nhập lại mật khẩu mới',
+            ),
+            const SizedBox(height: 8),
+            const Text('Mật khẩu mới cần ít nhất 8 ký tự.'),
             const SizedBox(height: 20),
-            ElevatedButton(
+            FilledButton(
               onPressed: _loading ? null : _changePassword,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
               child: _loading
-                  ? const CircularProgressIndicator()
-                  : const Text('Xác nhận đổi mật khẩu'),
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Lưu mật khẩu'),
             ),
           ],
         ),

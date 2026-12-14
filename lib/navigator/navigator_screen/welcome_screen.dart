@@ -6,7 +6,7 @@ import 'package:app_do_an/navigator/navigator_screen/create_account_screen.dart'
 import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
-import 'package:app_do_an/navigator/navigator_widget/social_button_widget.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -92,9 +92,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!walletCreated) {
         // Recovery path: if registration was interrupted before the user chose
         // an AnPay account number, finish that setup after this valid login.
-        context.go('/wallet-number?finish=main');
+        context.go('/smart-otp/onboarding?next=wallet');
       } else {
-        context.go('/main?fromLogin=true');
+        context.go('/smart-otp/onboarding?next=main');
       }
     } on ApiException catch (e, stackTrace) {
       AppLogger.error(
@@ -128,124 +128,127 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
-          child: Column(
-            children: [
-              const Text(
-                'AnPay',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blueAccent,
+      body: SafeArea(
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  screenLabel: 'Đăng nhập',
+                  title: _isPhoneMode
+                      ? 'Đăng nhập bằng số điện thoại'
+                      : 'Chào mừng trở lại',
+                  description: _isPhoneMode
+                      ? 'Dùng số điện thoại đã đăng ký với AnPay.'
+                      : 'Đăng nhập vào ví AnPay của bạn.',
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                _isPhoneMode
-                    ? 'Login with Phone'.tr()
-                    : 'Login with Email'.tr(),
-                style: const TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-              const SizedBox(height: 50),
-              buildInput(
-                icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
-                hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
-                controller: _identifierController,
-                keyboardType: _isPhoneMode
-                    ? TextInputType.phone
-                    : TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 16),
-              buildInput(
-                icon: const Icon(Icons.lock_outline),
-                hint: 'Mật khẩu'.tr(),
-                controller: _passwordController,
-                obscure: true,
-              ),
-              if (!_isPhoneMode)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ForgotPasswordScreen(
-                          mode: PasswordFlowMode.forgot,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      'Forgot password?'.tr(),
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 24),
+                buildInput(
+                  authLayout: true,
+                  icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
+                  hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
+                  controller: _identifierController,
+                  keyboardType: _isPhoneMode
+                      ? TextInputType.phone
+                      : TextInputType.emailAddress,
                 ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _handleLogin,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blueAccent,
-                  minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                const SizedBox(height: 16),
+                buildInput(
+                  authLayout: true,
+                  icon: const Icon(Icons.lock_outline),
+                  hint: 'Mật khẩu'.tr(),
+                  controller: _passwordController,
+                  obscure: true,
                 ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'ĐĂNG NHẬP',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 40),
-              SocialButton(
-                mode: 'login',
-                isPhonePage: _isPhoneMode,
-                onToggleMode: () {
-                  AppLogger.action('Toggle login mode', {
-                    'to': _isPhoneMode ? 'email' : 'phone',
-                  });
-                  setState(() {
-                    _isPhoneMode = !_isPhoneMode;
-                    _identifierController.clear();
-                    _passwordController.clear();
-                  });
-                },
-              ),
-              const SizedBox(height: 40),
-              RichText(
-                text: TextSpan(
-                  text: "Don't have an account? ".tr(),
-                  style: const TextStyle(color: Colors.black),
-                  children: [
-                    TextSpan(
-                      text: 'Register'.tr(),
-                      style: const TextStyle(
-                        color: Colors.blueAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      recognizer: TapGestureRecognizer()
-                        ..onTap = () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CreateAccountScreen(),
+                if (!_isPhoneMode)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen(
+                            mode: PasswordFlowMode.forgot,
                           ),
                         ),
+                      ),
+                      child: Text(
+                        'Quên mật khẩu?',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
                     ),
-                  ],
+                  ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _handleLogin,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5734B5),
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                          'Đăng nhập',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  label: Text(_isPhoneMode ? 'Email' : 'Số điện thoại'),
+                  icon: Icon(
+                    _isPhoneMode ? Icons.mail_outline : Icons.phone_outlined,
+                  ),
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          AppLogger.action('Toggle login mode', {
+                            'to': _isPhoneMode ? 'email' : 'phone',
+                          });
+                          setState(() {
+                            _isPhoneMode = !_isPhoneMode;
+                            _identifierController.clear();
+                            _passwordController.clear();
+                          });
+                        },
+                ),
+                const SizedBox(height: 16),
+                RichText(
+                  text: TextSpan(
+                    text: 'Chưa có tài khoản? ',
+                    style: const TextStyle(color: Colors.black),
+                    children: [
+                      TextSpan(
+                        text: 'Register'.tr(),
+                        style: const TextStyle(
+                          color: Color(0xFF5734B5),
+                          fontWeight: FontWeight.bold,
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CreateAccountScreen(),
+                            ),
+                          ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

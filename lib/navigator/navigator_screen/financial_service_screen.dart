@@ -1,6 +1,6 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
-import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
-import 'package:app_do_an/navigator/model/payment_account.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -527,17 +527,30 @@ class FinancialProductCatalog {
 
 class FinancialServiceScreen extends StatefulWidget {
   final FinancialServiceType type;
+  final FinancialProduct? initialProduct;
 
-  const FinancialServiceScreen({super.key, required this.type});
+  const FinancialServiceScreen({
+    super.key,
+    required this.type,
+    this.initialProduct,
+  });
 
   @override
   State<FinancialServiceScreen> createState() => _FinancialServiceScreenState();
 }
 
 class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
-  final TextEditingController _searchController = TextEditingController();
+  late final TextEditingController _searchController;
   FinancialProduct? _selectedProduct;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedProduct = widget.initialProduct;
+    _query = widget.initialProduct?.name ?? '';
+    _searchController = TextEditingController(text: _query);
+  }
 
   List<FinancialProduct> get _products =>
       FinancialProductCatalog.forType(widget.type);
@@ -564,7 +577,7 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
     FinancialServiceType.loan =>
       'Chọn hạn mức phù hợp và gửi yêu cầu để được tư vấn.',
     FinancialServiceType.insurance =>
-      'Chọn gói bảo vệ, xem phí minh họa và thanh toán bằng ví.',
+      'So sánh gói bảo vệ và mức phí tham khảo.',
     FinancialServiceType.saving =>
       'Chọn mục tiêu, kỳ hạn và số tiền khởi tạo phù hợp.',
   };
@@ -576,9 +589,9 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
   };
 
   String get _actionLabel => switch (widget.type) {
-    FinancialServiceType.loan => 'ĐĂNG KÝ TƯ VẤN',
-    FinancialServiceType.insurance => 'THANH TOÁN PHÍ',
-    FinancialServiceType.saving => 'MỞ SỔ TIẾT KIỆM',
+    FinancialServiceType.loan => 'Xem chi tiết khoản vay',
+    FinancialServiceType.insurance => 'Xem gói bảo hiểm',
+    FinancialServiceType.saving => 'Xem kỳ hạn tiết kiệm',
   };
 
   @override
@@ -589,12 +602,9 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_title),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: Text(_title), centerTitle: true),
       body: Column(
         children: [
           Expanded(
@@ -604,19 +614,22 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.purple.shade50,
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline, color: Colors.purple),
+                      Icon(
+                        Icons.info_outline,
+                        color: colors.onPrimaryContainer,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           '$_intro\nDữ liệu và quyền lợi hiện tại chỉ dùng để mô phỏng.',
                           style: TextStyle(
-                            color: Colors.purple.shade900,
+                            color: colors.onPrimaryContainer,
                             height: 1.4,
                           ),
                         ),
@@ -669,12 +682,10 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: ElevatedButton(
+              child: FilledButton(
                 key: const Key('financial-action-button'),
                 onPressed: _selectedProduct == null ? null : _continue,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purple,
-                  foregroundColor: Colors.white,
+                style: FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 52),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -693,6 +704,7 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
   }
 
   Widget _buildProductCard(FinancialProduct product) {
+    final colors = Theme.of(context).colorScheme;
     final isSelected = identical(_selectedProduct, product);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -704,10 +716,10 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: isSelected
-                ? Colors.purple.withValues(alpha: 0.06)
-                : Colors.white,
+                ? colors.primaryContainer
+                : colors.surfaceContainerLowest,
             border: Border.all(
-              color: isSelected ? Colors.purple : Colors.grey.shade300,
+              color: isSelected ? colors.primary : colors.outlineVariant,
               width: isSelected ? 2 : 1,
             ),
             borderRadius: BorderRadius.circular(14),
@@ -732,16 +744,13 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                         const SizedBox(height: 3),
                         Text(
                           product.provider,
-                          style: const TextStyle(
-                            color: Colors.purple,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: colors.primary, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
                   if (isSelected)
-                    const Icon(Icons.check_circle, color: Colors.purple),
+                    Icon(Icons.check_circle, color: colors.primary),
                 ],
               ),
               const SizedBox(height: 10),
@@ -778,37 +787,69 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
     );
   }
 
-  void _continue() {
-    AppLogger.action('FINANCIAL SERVICE continue pressed', {'product': _selectedProduct?.name});
+  Future<void> _continue() async {
+    AppLogger.action('FINANCIAL SERVICE continue pressed', {
+      'product': _selectedProduct?.name,
+    });
     final product = _selectedProduct!;
-    if (widget.type == FinancialServiceType.loan) {
-      _showLoanApplication(product);
-      return;
-    }
-
-    Navigator.push(
+    final canRequest = widget.type == FinancialServiceType.loan;
+    final selected = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => TransferMoneyFormScreen(
-          account: PaymentAccount.fromService(
-            serviceName: _title,
-            provider: product.provider,
-            detail: product.name,
-            accountNumber: 'FIN/${product.code}',
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: Text(switch (widget.type) {
+              FinancialServiceType.loan => 'Chi tiết khoản vay',
+              FinancialServiceType.insurance => 'Chi tiết bảo hiểm',
+              FinancialServiceType.saving => 'Chi tiết tiết kiệm',
+            }),
+            centerTitle: true,
           ),
-          presetAmount: product.amount,
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  product.name,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(product.description),
+                const SizedBox(height: 16),
+                WalletTransactionDetails(
+                  details: [
+                    ('Nhà cung cấp', product.provider),
+                    (_amountLabel, formatWalletAmount(product.amount)),
+                    ('Điều kiện tham khảo', product.highlight),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  canRequest
+                      ? 'Yêu cầu tư vấn trên màn này chỉ dùng để mô phỏng.'
+                      : 'Thông tin chỉ để tham khảo. AnPay chưa hỗ trợ đăng ký dịch vụ này.',
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, canRequest),
+                  child: Text(
+                    canRequest ? 'Đăng ký tư vấn mô phỏng' : 'Quay lại',
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
+    if (mounted && selected == true) await _showLoanApplication(product);
   }
 
   Future<void> _showLoanApplication(FinancialProduct product) async {
-    AppLogger.action('FINANCIAL SERVICE loan application opened', {'product': product.name});
+    AppLogger.action('FINANCIAL SERVICE loan application opened', {
+      'product': product.name,
+    });
     final formKey = GlobalKey<FormState>();
-    final phoneController = TextEditingController();
-    final amountController = TextEditingController(
-      text: product.amount.toString(),
-    );
 
     final submitted = await showModalBottomSheet<bool>(
       context: context,
@@ -838,11 +879,10 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'AnPay sẽ dùng thông tin này để liên hệ tư vấn. Đây là biểu mẫu mô phỏng.',
+                    'Đây là biểu mẫu mô phỏng và sẽ không gửi thông tin cho đơn vị tư vấn.',
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
-                    controller: phoneController,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'Số điện thoại',
@@ -860,7 +900,7 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
-                    controller: amountController,
+                    initialValue: product.amount.toString(),
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       labelText: 'Số tiền muốn vay',
@@ -904,17 +944,15 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
       },
     );
 
-    phoneController.dispose();
-    amountController.dispose();
     if (submitted != true || !mounted) return;
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: Colors.green, size: 52),
-        title: const Text('Đã tiếp nhận yêu cầu'),
+        title: const Text('Đã hoàn tất mô phỏng'),
         content: const Text(
-          'Yêu cầu tư vấn mô phỏng đã được ghi nhận. Không có khoản vay thật nào được tạo.',
+          'Thông tin chỉ dùng để thử biểu mẫu trên ứng dụng.',
         ),
         actions: [
           TextButton(

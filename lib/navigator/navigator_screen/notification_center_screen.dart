@@ -349,9 +349,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Thông báo'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0.5,
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Đánh dấu tab này đã đọc',
@@ -361,9 +359,6 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.purple,
-          unselectedLabelColor: Colors.grey.shade700,
-          indicatorColor: Colors.purple,
           indicatorWeight: 3,
           labelStyle: const TextStyle(
             fontWeight: FontWeight.w700,
@@ -476,6 +471,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
   }
 
   Widget _notificationCard(Map<String, dynamic> item) {
+    final colors = Theme.of(context).colorScheme;
     final unread = _isUnread(item);
     final createdAt = DateTime.tryParse(
       item['createdAt']?.toString() ?? '',
@@ -490,11 +486,11 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
       margin: const EdgeInsets.only(bottom: 9),
       elevation: 0,
       color: unread
-          ? Colors.purple.shade50.withValues(alpha: 0.55)
-          : Colors.white,
+          ? colors.primaryContainer.withValues(alpha: 0.35)
+          : colors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: unread ? Colors.purple.shade100 : Colors.grey.shade200,
+          color: unread ? colors.primaryContainer : colors.outlineVariant,
         ),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -512,7 +508,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                 decoration: BoxDecoration(
                   color: isBalance
                       ? (incoming ? Colors.green.shade50 : Colors.red.shade50)
-                      : Colors.purple.shade50,
+                      : colors.primaryContainer,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -523,7 +519,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                       : Icons.notifications_outlined,
                   color: isBalance
                       ? (incoming ? Colors.green.shade700 : Colors.red.shade700)
-                      : Colors.purple,
+                      : colors.onPrimaryContainer,
                 ),
               ),
               const SizedBox(width: 12),
@@ -550,8 +546,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                             width: 8,
                             height: 8,
                             margin: const EdgeInsets.only(top: 5, left: 8),
-                            decoration: const BoxDecoration(
-                              color: Colors.purple,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
                               shape: BoxShape.circle,
                             ),
                           ),

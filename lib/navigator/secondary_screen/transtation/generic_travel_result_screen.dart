@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/service/app_data.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
-import 'package:intl/intl.dart';
+import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 
 class GenericTravelResultScreen extends StatelessWidget {
   final String title;
@@ -11,6 +11,8 @@ class GenericTravelResultScreen extends StatelessWidget {
   final String from;
   final String to;
   final String date;
+  final int passengers;
+  final String? returnDate;
 
   const GenericTravelResultScreen({
     super.key,
@@ -19,100 +21,98 @@ class GenericTravelResultScreen extends StatelessWidget {
     required this.from,
     required this.to,
     required this.date,
+    this.passengers = 1,
+    this.returnDate,
   });
 
   @override
   Widget build(BuildContext context) {
-    final List<TripModel> trips = AppData.getMockTrips(type, from, to);
-
+    final theme = Theme.of(context);
+    final backDate = returnDate;
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppBar(title: const Text('Chuyến phù hợp'), centerTitle: true),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Text("$from - $to", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text(date, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            Text('$from → $to', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 6),
+            Text('$date • $passengers khách'),
+            const SizedBox(height: 12),
+            ListTile(
+              tileColor: theme.colorScheme.primaryContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Lịch trình và giá minh họa cho từng chiều.'),
+            ),
+            const SizedBox(height: 16),
+            ..._tripCards(context, from, to, date),
+            if (backDate != null) ...[
+              const SizedBox(height: 16),
+              Text('Chiều về • $backDate', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              ..._tripCards(context, to, from, backDate),
+            ],
           ],
         ),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            color: Colors.purple.shade50,
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, size: 16, color: Colors.purple),
-                const SizedBox(width: 8),
-                Text("Tìm thấy ${trips.length} chuyến đi phù hợp", style: const TextStyle(fontSize: 13, color: Colors.purple)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: trips.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final trip = trips[index];
-                return InkWell(
-                  onTap: () {
-                    AppLogger.action('TRAVEL trip selected', {'type': type, 'brand': trip.brand, 'price': trip.price, 'from': from, 'to': to});
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => TransferMoneyFormScreen(
-                          account: PaymentAccount.fromService(
-                            serviceName: title,
-                            provider: trip.brand,
-                            detail: "$from -> $to | ${trip.time} | ${trip.type}",
-                            accountNumber: "TRIP/${type.toUpperCase()}/${index}",
-                          ),
-                          presetAmount: trip.price,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(trip.brand, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.purple)),
-                            Text("${NumberFormat.decimalPattern().format(trip.price)}đ", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.red)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Icon(Icons.access_time, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text(trip.time, style: const TextStyle(color: Colors.black87)),
-                            const SizedBox(width: 16),
-                            const Icon(Icons.airline_seat_recline_extra, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text(trip.type, style: const TextStyle(color: Colors.black87)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
+  }
+
+  List<Widget> _tripCards(
+    BuildContext context,
+    String origin,
+    String destination,
+    String day,
+  ) {
+    final theme = Theme.of(context);
+    final trips = AppData.getMockTrips(type, origin, destination);
+    if (trips.isEmpty) return [const Text('Chưa có chuyến phù hợp.')];
+    return [
+      for (final (index, trip) in trips.indexed)
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          elevation: 0,
+          color: theme.colorScheme.surfaceContainerLowest,
+          child: ListTile(
+            leading: CircleAvatar(
+              child: Icon(switch (type) {
+                'plane' => Icons.flight_outlined,
+                'train' => Icons.train_outlined,
+                'bus' => Icons.directions_bus_outlined,
+                _ => Icons.directions_car_outlined,
+              }),
+            ),
+            title: Text('${trip.time} • ${trip.brand}'),
+            subtitle: Text(
+              '${trip.type}\n${formatWalletAmount(trip.price)} / khách',
+            ),
+            isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              AppLogger.action('TRAVEL trip selected', {
+                'type': type,
+                'brand': trip.brand,
+              });
+              Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => TransferMoneyFormScreen(
+                    account: PaymentAccount.fromService(
+                      serviceName: title,
+                      provider: trip.brand,
+                      detail:
+                          '$origin → $destination • $day • ${trip.time} • $passengers khách',
+                      accountNumber: 'TRIP/${type.toUpperCase()}/$index',
+                    ),
+                    presetAmount: trip.price * passengers,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+    ];
   }
 }

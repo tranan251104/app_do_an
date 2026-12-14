@@ -7,6 +7,7 @@ import 'package:app_do_an/navigator/navigator_screen/personal_info_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/welcome_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/core/storage/session_preferences.dart';
+import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
 
 class ProfileTabbar extends StatefulWidget {
   const ProfileTabbar({super.key});
@@ -16,6 +17,8 @@ class ProfileTabbar extends StatefulWidget {
 }
 
 class _ProfileTabbarState extends State<ProfileTabbar> {
+  late Future<Map<String, dynamic>> _profile = _fetchUserData();
+
   Future<Map<String, dynamic>> _fetchUserData() => AppServices.user.me();
 
   Future<void> _logout() async {
@@ -33,18 +36,34 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cá nhân'), automaticallyImplyLeading: false),
+      appBar: AppBar(
+        title: const Text('Cá nhân'),
+        automaticallyImplyLeading: false,
+      ),
       body: FutureBuilder<Map<String, dynamic>>(
-        future: _fetchUserData(),
+        future: _profile,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
             final error = snapshot.error;
-            final message = error is ApiException ? error.message : error.toString();
-            return Center(child: Text(message));
+            final message = error is ApiException
+                ? error.message
+                : error.toString();
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(message),
+                TextButton(
+                  onPressed: () => setState(() => _profile = _fetchUserData()),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            );
           }
 
           final data = snapshot.data ?? const <String, dynamic>{};
@@ -53,33 +72,104 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
           final phone = data['phone']?.toString() ?? '';
 
           return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text(fullName.isEmpty ? 'Chưa có tên' : fullName),
-                subtitle: Text(email.isNotEmpty ? email : (phone.isNotEmpty ? phone : 'Không có thông tin')),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.account_box),
-                title: const Text('Hồ sơ cá nhân'),
-                onTap: () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalInfoScreen()));
-                  if (mounted) setState(() {});
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.lock),
-                title: const Text('Đổi mật khẩu'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => ChangePasswordScreen(email: email)),
+              Card(
+                color: colors.primaryContainer,
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 25,
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary,
+                        child: const Icon(Icons.person_outline),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullName.isEmpty ? 'Tài khoản AnPay' : fullName,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            if (phone.isNotEmpty || email.isNotEmpty)
+                              Text(phone.isNotEmpty ? phone : email),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.logout),
-                title: const Text('Đăng xuất'),
-                onTap: _logout,
+              const SizedBox(height: 16),
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: colors.surfaceContainerLowest,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.account_box_outlined),
+                      title: const Text('Hồ sơ cá nhân'),
+                      subtitle: const Text('Thông tin và xác thực'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PersonalInfoScreen(),
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() => _profile = _fetchUserData());
+                        }
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lock_outline),
+                      title: const Text('Đổi mật khẩu'),
+                      subtitle: const Text('Cập nhật bảo mật tài khoản'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ChangePasswordScreen(email: email),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('Quản lý Smart OTP'),
+                      subtitle: const Text(
+                        'Kích hoạt, kiểm tra hoặc thu hồi thiết bị',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const SmartOtpManagementScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: colors.surfaceContainerLowest,
+                child: ListTile(
+                  leading: Icon(Icons.logout, color: colors.error),
+                  title: const Text('Đăng xuất'),
+                  subtitle: const Text('Thoát tài khoản AnPay'),
+                  onTap: _logout,
+                ),
               ),
             ],
           );
