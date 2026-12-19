@@ -1,6 +1,6 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:flutter/material.dart';
-import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
+import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 
 class GenericBillScreen extends StatefulWidget {
   final String title;
@@ -47,12 +47,19 @@ class _GenericBillScreenState extends State<GenericBillScreen> {
       'provider': provider,
       'customerId': AppLogger.mask(_customerId),
     });
+    final amount = switch (widget.serviceType) {
+      'electric' => 175000,
+      'water' => 85000,
+      'internet' || 'tv' => 120000,
+      _ => 100000,
+    };
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => _BillLookupUnavailable(
-          title: widget.title,
+        builder: (_) => DemoUtilityCheckoutScreen(
+          service: widget.title,
           provider: provider,
-          customerId: _customerId,
+          detail: 'Hóa đơn mẫu · ${AppLogger.mask(_customerId)}',
+          amount: amount,
         ),
       ),
     );
@@ -132,57 +139,6 @@ class _GenericBillScreenState extends State<GenericBillScreen> {
                   : _openLookup,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
               child: const Text('Tra cứu hóa đơn'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BillLookupUnavailable extends StatelessWidget {
-  const _BillLookupUnavailable({
-    required this.title,
-    required this.provider,
-    required this.customerId,
-  });
-
-  final String title;
-  final String provider;
-  final String customerId;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tra cứu hóa đơn'), centerTitle: true),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              color: theme.colorScheme.primary,
-              size: 48,
-            ),
-            const SizedBox(height: 12),
-            Text('Tra cứu chưa khả dụng', style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            const Text(
-              'AnPay chưa kết nối với nhà cung cấp này để lấy hóa đơn. Số dư ví chưa thay đổi.',
-            ),
-            const SizedBox(height: 16),
-            WalletTransactionDetails(
-              details: [
-                ('Dịch vụ', title),
-                ('Nhà cung cấp', provider),
-                ('Mã khách hàng', customerId),
-              ],
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Quay lại'),
             ),
           ],
         ),

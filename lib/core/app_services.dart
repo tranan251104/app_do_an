@@ -20,7 +20,7 @@ import '../features/smart_otp/data/smart_otp_key_store.dart';
 class AppServices {
   AppServices._();
 
-  static const tokens = TokenStorage();
+  static final tokens = TokenStorage();
   static final api = ApiClient(tokens);
 
   static final phoneAuth = FirebasePhoneAuthService();

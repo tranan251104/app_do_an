@@ -53,17 +53,6 @@ class _LotteryScreenState extends State<LotteryScreen> {
     AppLogger.action('LOTTERY buy ticket pressed');
     final totalPrice = ticketPrice * ticketCount;
 
-    if (totalPrice > widget.walletBalance) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Số dư ví không đủ (${formatWalletAmount(totalPrice)} cần thiết)",
-          ),
-        ),
-      );
-      return;
-    }
-
     // Kiểm tra từng vé đủ 6 số chưa
     for (int t = 0; t < ticketCount; t++) {
       final numbers = _controllers[t].map((c) => c.text).toList();

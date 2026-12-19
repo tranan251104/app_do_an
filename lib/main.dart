@@ -1,13 +1,18 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/core/session_idle_timer.dart';
+import 'package:app_do_an/core/storage/session_preferences.dart';
+import 'package:app_do_an/features/smart_otp/data/smart_otp_activation_push.dart';
 import 'package:app_do_an/navigator/router/router.dart';
 import 'package:app_do_an/navigator/service/notification_navigation_service.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'firebase_options.dart';
@@ -110,10 +115,166 @@ Future<void> main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final GoRouter router;
 
   const MyApp({super.key, required this.router});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  static const _sessionCheckInterval = Duration(seconds: 10);
+  late final _idleTimer = SessionIdleTimer(
+    onTimeout: () => unawaited(_logoutAfterInactivity()),
+  );
+  Timer? _sessionTimer;
+  bool _checkingSession = false;
+  bool _expiringIdleSession = false;
+  TextEditingController? _focusedEditor;
+  String? _focusedText;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppServices.tokens.session.addListener(_sessionChanged);
+    AppServices.api.onSessionIdleTimeout = _onServerIdleTimeout;
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    FocusManager.instance.addListener(_watchFocusedEditor);
+    _sessionChanged();
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      _idleTimer.setForeground(true);
+      _startSessionChecks();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    _idleTimer.setForeground(foreground);
+    if (foreground) {
+      _startSessionChecks();
+    } else {
+      _sessionTimer?.cancel();
+      _sessionTimer = null;
+    }
+  }
+
+  void _sessionChanged() {
+    if (AppServices.tokens.session.value == null) {
+      _idleTimer.stop();
+    } else {
+      _idleTimer.start();
+    }
+  }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      _idleTimer.recordActivity();
+    }
+    return false;
+  }
+
+  void _watchFocusedEditor() {
+    final editor = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>()
+        ?.widget
+        .controller;
+    if (identical(_focusedEditor, editor)) return;
+    _focusedEditor?.removeListener(_handleTextEdit);
+    _focusedEditor = editor;
+    _focusedText = editor?.text;
+    editor?.addListener(_handleTextEdit);
+  }
+
+  void _handleTextEdit() {
+    final text = _focusedEditor?.text;
+    if (_focusedText == text) return;
+    _focusedText = text;
+    _idleTimer.recordActivity();
+  }
+
+  void _onServerIdleTimeout() {
+    unawaited(_logoutAfterInactivity(sessionAlreadyCleared: true));
+  }
+
+  Future<void> _logoutAfterInactivity({
+    bool sessionAlreadyCleared = false,
+  }) async {
+    if (!mounted || _expiringIdleSession) return;
+    setState(() => _expiringIdleSession = true);
+    FocusManager.instance.primaryFocus?.unfocus();
+    SmartOtpActivationPush.clear();
+
+    try {
+      try {
+        await AppServices.auth.logoutForInactivity(
+          sessionAlreadyCleared: sessionAlreadyCleared,
+        );
+      } finally {
+        await clearSessionPreferences();
+      }
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'AUTH',
+        'Idle session cleanup failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    if (!mounted) return;
+    widget.router.routerDelegate.addListener(_revealIdleLogin);
+    widget.router.go(idleLoginLocation);
+    _revealIdleLogin();
+  }
+
+  void _revealIdleLogin() {
+    final delegate = widget.router.routerDelegate;
+    if (delegate.currentConfiguration.uri.toString() != idleLoginLocation) {
+      return;
+    }
+    delegate.removeListener(_revealIdleLogin);
+    setState(() => _expiringIdleSession = false);
+  }
+
+  void _startSessionChecks() {
+    _sessionTimer ??= Timer.periodic(
+      _sessionCheckInterval,
+      (_) => unawaited(_checkSession()),
+    );
+    unawaited(_checkSession());
+  }
+
+  Future<void> _checkSession() async {
+    if (_checkingSession || _expiringIdleSession) return;
+    _checkingSession = true;
+    try {
+      await AppServices.api.checkActiveSession();
+    } catch (_) {
+      // The API client reports ended sessions. Network failures can be retried.
+    } finally {
+      _checkingSession = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessionTimer?.cancel();
+    _idleTimer.stop();
+    AppServices.tokens.session.removeListener(_sessionChanged);
+    if (AppServices.api.onSessionIdleTimeout == _onServerIdleTimeout) {
+      AppServices.api.onSessionIdleTimeout = null;
+    }
+    FocusManager.instance.removeListener(_watchFocusedEditor);
+    _focusedEditor?.removeListener(_handleTextEdit);
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    widget.router.routerDelegate.removeListener(_revealIdleLogin);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,14 +283,25 @@ class MyApp extends StatelessWidget {
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: context.localizationDelegates,
-      routerConfig: router,
+      routerConfig: widget.router,
       builder: (context, child) => ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: SafeArea(
           top: false,
           left: false,
           right: false,
-          child: child ?? const SizedBox.shrink(),
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => _idleTimer.recordActivity(),
+            onPointerMove: (_) => _idleTimer.recordActivity(),
+            onPointerSignal: (_) => _idleTimer.recordActivity(),
+            onPointerPanZoomStart: (_) => _idleTimer.recordActivity(),
+            onPointerPanZoomUpdate: (_) => _idleTimer.recordActivity(),
+            child: Offstage(
+              offstage: _expiringIdleSession,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
       ),
       theme: ThemeData(

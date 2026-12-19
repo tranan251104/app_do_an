@@ -139,11 +139,6 @@ class _CardTopupScreenState extends State<CardTopupScreen> {
                       'Tổng mệnh giá: ${formatWalletAmount(total)}',
                       style: theme.textTheme.titleMedium,
                     ),
-                    if (total > widget.walletBalance)
-                      Text(
-                        'Số dư ví không đủ',
-                        style: TextStyle(color: colors.error),
-                      ),
                   ],
                 ],
               ),
@@ -152,10 +147,7 @@ class _CardTopupScreenState extends State<CardTopupScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
-              onPressed:
-                  (_selectedProvider != null &&
-                      total != null &&
-                      total <= widget.walletBalance)
+              onPressed: (_selectedProvider != null && total != null)
                   ? () {
                       AppLogger.action('CARD TOPUP buy pressed', {
                         'provider': _selectedProvider,

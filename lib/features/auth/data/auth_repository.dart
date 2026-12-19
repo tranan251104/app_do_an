@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+
 import '../../../core/logging/app_logger.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/token_storage.dart';
@@ -285,8 +289,42 @@ class AuthRepository {
   Future<void> logout() async {
     AppLogger.repo('AUTH', 'LOGOUT start');
     final refresh = await tokens.refreshToken();
+    await _logoutFromServer(refresh);
+    await tokens.clear();
+    await _signOutPhone();
+  }
+
+  Future<void> logoutForInactivity({bool sessionAlreadyCleared = false}) async {
+    AppLogger.repo('AUTH', 'Idle session logout');
     try {
-      await api.dio.post('/auth/logout', data: {'refreshToken': refresh});
+      if (sessionAlreadyCleared) return;
+      final credentials = await tokens.takeSession();
+      if (credentials.refreshToken != null || credentials.accessToken != null) {
+        unawaited(
+          _logoutFromServer(
+            credentials.refreshToken,
+            options: Options(
+              headers: {
+                if (credentials.accessToken case final access?)
+                  'Authorization': 'Bearer $access',
+              },
+              extra: const {'useProvidedCredentials': true},
+            ),
+          ),
+        );
+      }
+    } finally {
+      await _signOutPhone();
+    }
+  }
+
+  Future<void> _logoutFromServer(String? refresh, {Options? options}) async {
+    try {
+      await api.dio.post(
+        '/auth/logout',
+        data: {'refreshToken': refresh},
+        options: options,
+      );
       AppLogger.success('AUTH', 'Server LOGOUT success');
     } catch (error) {
       AppLogger.warning(
@@ -294,18 +332,18 @@ class AuthRepository {
         'Server LOGOUT failed; continuing with local logout',
         {'error': error.toString()},
       );
-      // Local logout must still succeed if the server cannot be reached.
-    } finally {
-      await tokens.clear();
-      try {
-        await phoneAuth.signOut();
-      } catch (error) {
-        AppLogger.warning('AUTH', 'Firebase sign-out failed', {
-          'error': error.toString(),
-        });
-      }
-      AppLogger.success('AUTH', 'LOGOUT complete locally');
     }
+  }
+
+  Future<void> _signOutPhone() async {
+    try {
+      await phoneAuth.signOut();
+    } catch (error) {
+      AppLogger.warning('AUTH', 'Firebase sign-out failed', {
+        'error': error.toString(),
+      });
+    }
+    AppLogger.success('AUTH', 'LOGOUT complete locally');
   }
 
   Future<void> forgotPasswordRequest(String identifier) async {

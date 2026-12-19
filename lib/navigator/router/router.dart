@@ -10,9 +10,12 @@ import 'package:app_do_an/navigator/navigator_screen/tabbar_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/welcome_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/wallet_number_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/transfermoney_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:app_do_an/features/lucky_money/presentation/lucky_money_screen.dart';
 import 'package:app_do_an/features/lucky_money/presentation/lucky_money_detail_screen.dart';
+
+const idleLoginLocation = '/welcome?reason=idle';
 
 GoRouter buildRouter(bool isFirstLaunch) {
   final observer = AppRouteObserver();
@@ -29,17 +32,30 @@ GoRouter buildRouter(bool isFirstLaunch) {
     // GoRouter navigation from push notifications or a stale in-app link.
     redirect: (context, state) async {
       final path = state.uri.path;
-      final protected = path == '/' || path == '/main' || path == '/tabbar' ||
-          path == '/transfer' || path == '/lucky-money' ||
+      final protected =
+          path == '/' ||
+          path == '/main' ||
+          path == '/tabbar' ||
+          path == '/transfer' ||
+          path == '/lucky-money' ||
           path.startsWith('/lucky-money/');
-      if (!protected) return null;
+      final accountSetup =
+          path == '/profile' ||
+          path == '/goal' ||
+          path == '/wallet-number' ||
+          path == '/smart-otp/onboarding';
+      if (!protected && !accountSetup) return null;
       if (!await AppServices.tokens.hasSession()) return '/welcome';
+      if (accountSetup) return null;
       try {
         final status = await AppServices.smartOtp.status();
         final deviceId = status['deviceId']?.toString() ?? '';
-        if (status['active'] == true && deviceId.isNotEmpty &&
+        if (status['active'] == true &&
+            deviceId.isNotEmpty &&
             (await AppServices.smartOtpKeyStore.hasLocalDevice(deviceId) ||
-             await AppServices.smartOtpKeyStore.recoverConfirmedDevice(deviceId))) {
+                await AppServices.smartOtpKeyStore.recoverConfirmedDevice(
+                  deviceId,
+                ))) {
           return null;
         }
       } catch (_) {
@@ -73,7 +89,22 @@ GoRouter buildRouter(bool isFirstLaunch) {
       ),
       GoRoute(
         path: '/welcome',
-        builder: (context, state) => const WelcomeScreen(fromLogin: true),
+        pageBuilder: (context, state) {
+          if (state.uri.toString() == idleLoginLocation) {
+            return const NoTransitionPage<void>(
+              key: ValueKey('idle-login'),
+              name: '/welcome',
+              child: WelcomeScreen(fromLogin: true, sessionTimedOut: true),
+            );
+          }
+          return MaterialPage<void>(
+            key: state.pageKey,
+            name: state.name ?? state.path,
+            arguments: state.uri.queryParameters,
+            restorationId: state.pageKey.value,
+            child: const WelcomeScreen(fromLogin: true),
+          );
+        },
       ),
       GoRoute(
         path: '/main',

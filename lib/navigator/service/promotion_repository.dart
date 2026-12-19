@@ -29,7 +29,16 @@ class BackendPromotionRepository implements PromotionRepository {
         validUntil: validUntil == null
             ? null
             : DateTime.parse(validUntil).toLocal(),
-        demoBenefit: demoBenefits[row['demoBenefit']],
+        demoBenefit:
+            demoBenefits[row['demoBenefit']] ??
+            switch (row['code']) {
+              'WELCOME10' ||
+              'ANPAY_DEMO_PERCENT' => DemoPromotionBenefit.percentage,
+              'DATA5' ||
+              'ANPAY_DEMO_FIXED' => DemoPromotionBenefit.fixedDiscount,
+              'ANPAY_DEMO_CASHBACK' => DemoPromotionBenefit.cashback,
+              _ => null,
+            },
       );
     }).toList();
   }

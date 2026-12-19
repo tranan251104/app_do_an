@@ -25,7 +25,6 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
   bool get isFormValid {
     final cleanVal = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final entered = int.tryParse(cleanVal) ?? 0;
-    if (entered > widget.walletBalance) return false;
     final phone = _phoneController.text.replaceAll(RegExp(r'[\s.-]'), '');
     return RegExp(r'^(?:0|\+84|84)\d{9}$').hasMatch(phone) && entered > 0;
   }
@@ -117,24 +116,6 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      errorText:
-                          (_amountController.text.isNotEmpty &&
-                              int.tryParse(
-                                    _amountController.text.replaceAll(
-                                      RegExp(r'[^0-9]'),
-                                      '',
-                                    ),
-                                  ) !=
-                                  null &&
-                              int.parse(
-                                    _amountController.text.replaceAll(
-                                      RegExp(r'[^0-9]'),
-                                      '',
-                                    ),
-                                  ) >
-                                  widget.walletBalance)
-                          ? "❌ Số dư ví không đủ"
-                          : null,
                     ),
                     onChanged: (value) {
                       setState(() {
