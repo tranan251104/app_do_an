@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:flutter/material.dart';
 
 String _normalizeServiceQuery(String value) {
@@ -69,35 +70,17 @@ class _ServiceSearchState extends State<ServiceSearch> {
             entry,
     ];
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return Material(
+      color: colors.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AnPaySearchField(
             controller: _controller,
             onChanged: (_) => setState(() {}),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Tìm dịch vụ, hóa đơn, nạp điện thoại…',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: colors.surfaceContainerLowest,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: colors.outlineVariant),
-              ),
-              suffixIcon: _controller.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Xóa tìm kiếm',
-                      onPressed: () => setState(_controller.clear),
-                      icon: const Icon(Icons.close),
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+            hintText: 'Tìm dịch vụ...',
           ),
           if (query.isNotEmpty && results.isEmpty)
             const Padding(

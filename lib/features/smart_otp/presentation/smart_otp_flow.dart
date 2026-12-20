@@ -760,10 +760,14 @@ class SmartOtpSetupScreen extends StatefulWidget {
     this.mandatory = false,
     this.signedEnrollment = false,
     this.onActivated,
+    this.previousDeviceId,
+    this.onLogout,
   });
   final bool mandatory;
   final bool signedEnrollment;
   final VoidCallback? onActivated;
+  final String? previousDeviceId;
+  final VoidCallback? onLogout;
   @override
   State<SmartOtpSetupScreen> createState() => _SmartOtpSetupScreenState();
 }
@@ -859,6 +863,10 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
     );
     _sheetOpen = false;
     if (!mounted || activated != true) return;
+    _finishActivation();
+  }
+
+  void _finishActivation() {
     final onActivated = widget.onActivated;
     if (onActivated != null) {
       onActivated();
@@ -868,14 +876,41 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
   }
 
   Future<void> _restartEnrollment() async {
+    final id = _pending?.deviceId;
+    if (_busy || _sheetOpen || id == null || id.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await AppServices.smartOtpKeyStore.clearPending();
-      SmartOtpActivationPush.clear(deviceId: _pending?.deviceId);
+      final store = AppServices.smartOtpKeyStore;
+      final status = await AppServices.smartOtp.status();
+      if (!mounted) return;
+      // Confirmation may have succeeded even if the response never arrived.
+      if (status['deviceId'] == id && status['active'] == true) {
+        if (!await store.hasLocalDevice(id) &&
+            !await store.recoverConfirmedDevice(id)) {
+          throw StateError('Không thể khôi phục thiết bị.');
+        }
+        SmartOtpActivationPush.clear(deviceId: id);
+        if (mounted) _finishActivation();
+        return;
+      }
+      if (status['active'] is! bool ||
+          (status['active'] == true && status['deviceId'] == null) ||
+          id == widget.previousDeviceId ||
+          (await store.pending())?['deviceId'] != id) {
+        throw StateError('Trạng thái thiết bị không khớp.');
+      }
+      if (!mounted) return;
+      await AppServices.smartOtp.revoke(id);
+      if ((await store.pending())?['deviceId'] == id) {
+        await store.clearPending();
+      }
+      SmartOtpActivationPush.clear(deviceId: id);
       if (mounted) _pending = null;
+    } on ApiException catch (e) {
+      if (mounted) _error = e.message;
     } catch (_) {
       if (mounted) _error = 'Không thể bắt đầu lại. Vui lòng thử lại.';
     } finally {
@@ -887,19 +922,23 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
   Widget build(BuildContext context) {
     final awaitingCode = _pending != null;
     final signedPending = _pending?.message != null;
+    final replacing = widget.previousDeviceId != null;
+    final title = replacing ? 'Kích hoạt lại Smart OTP' : 'Thiết lập Smart OTP';
     return PopScope(
       canPop: !widget.mandatory,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !widget.mandatory,
-          title: const Text('Kích hoạt Smart OTP'),
+          title: Text(
+            widget.mandatory ? 'AnPay Smart OTP' : 'Kích hoạt Smart OTP',
+          ),
         ),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
               Text(
-                awaitingCode ? 'Xác minh thiết bị' : 'Bảo vệ mọi giao dịch',
+                awaitingCode ? 'Xác minh thiết bị' : title,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -907,25 +946,26 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
               const SizedBox(height: 20),
               Text(
                 signedPending
-                    ? 'Mở khóa bằng PIN để tiếp tục kích hoạt thiết bị.'
+                    ? 'Nhập PIN để tiếp tục kích hoạt thiết bị.'
                     : awaitingCode
                     ? 'Nhập mã xác minh để hoàn tất kích hoạt thiết bị.'
-                    : 'Tạo mã PIN 6 số để xác thực chuyển tiền, rút tiền và lì xì trên AnPay.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+                    : 'Tạo PIN 6 số để xác nhận giao dịch trên điện thoại này.',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
-              if (!awaitingCode) ...[
-                const SizedBox(height: 8),
+              if (replacing) ...[
+                const SizedBox(height: 16),
                 const Text(
-                  'PIN bảo vệ khóa riêng trên thiết bị. Smart OTP này dùng cho tài khoản và giao dịch mô phỏng.',
-                  textAlign: TextAlign.center,
+                  'Đăng ký Smart OTP cũ sẽ được thay thế khi bạn kích hoạt thiết bị này.',
                 ),
               ],
               if (_error != null) _SmartOtpInputError(_error!),
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _busy ? null : _openEnrollment,
-                style: FilledButton.styleFrom(backgroundColor: _smartOtpInk),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _smartOtpInk,
+                  minimumSize: const Size(0, 52),
+                ),
                 child: Text(
                   _busy
                       ? 'Đang xử lý…'
@@ -933,7 +973,9 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
                       ? 'Tiếp tục kích hoạt'
                       : awaitingCode
                       ? 'Nhập mã kích hoạt'
-                      : 'Bắt đầu kích hoạt',
+                      : replacing
+                      ? 'Bắt đầu kích hoạt lại'
+                      : 'Tạo PIN 6 số',
                 ),
               ),
               if (awaitingCode)
@@ -945,6 +987,17 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
                         : 'Bắt đầu lại nếu mã đã hết hạn',
                   ),
                 ),
+              if (widget.mandatory) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _busy ? null : widget.onActivated,
+                  child: const Text('Kiểm tra lại thiết bị'),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : widget.onLogout,
+                  child: const Text('Đăng xuất'),
+                ),
+              ],
             ],
           ),
         ),

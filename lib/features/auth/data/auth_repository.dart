@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
 import 'email_otp_models.dart';
 import 'firebase_phone_auth_service.dart';
@@ -346,16 +347,39 @@ class AuthRepository {
     AppLogger.success('AUTH', 'LOGOUT complete locally');
   }
 
-  Future<void> forgotPasswordRequest(String identifier) async {
+  Future<String?> forgotPasswordRequest(
+    String identifier, {
+    String? fcmToken,
+  }) async {
     AppLogger.repo('AUTH', 'FORGOT_PASSWORD request start', {
       'identifier': AppLogger.mask(identifier),
     });
     try {
-      await api.dio.post(
-        '/auth/forgot-password/request',
-        data: {'identifier': identifier},
+      final byPhone = !identifier.contains('@');
+      final response = await api.dio.post<Map<String, dynamic>>(
+        byPhone
+            ? '/auth/phone/forgot-password/request'
+            : '/auth/forgot-password/request',
+        data: byPhone
+            ? {'phoneNumber': identifier, 'fcmToken': fcmToken}
+            : {'identifier': identifier},
       );
-      AppLogger.success('AUTH', 'FORGOT_PASSWORD request success');
+      if (!byPhone) return null;
+      final result = response.data?['data'];
+      if (result is Map) {
+        if (result['delivery'] == 'FCM') return null;
+        final code = result['demoOtp'];
+        if (result['delivery'] == 'DEMO_RESPONSE' &&
+            code is String &&
+            RegExp(r'^\d{6}$').hasMatch(code)) {
+          return code;
+        }
+      }
+      throw const ApiException(
+        code: 'PHONE_RECOVERY_UNAVAILABLE',
+        message:
+            'Không thể gửi mã. Hãy kiểm tra số điện thoại và dùng máy đã đăng nhập tài khoản demo.',
+      );
     } catch (error, stackTrace) {
       AppLogger.error(
         'AUTH',

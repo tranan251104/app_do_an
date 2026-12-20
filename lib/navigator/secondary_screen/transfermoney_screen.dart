@@ -73,7 +73,14 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
     AppLogger.action('TRANSFER: open AnPay transfer flow');
 
     final route = dialog
-        ? showDialog<PaymentAccount>(
+        ? showModalBottomSheet<PaymentAccount>(
+            isScrollControlled: true,
+            useSafeArea: true,
+            showDragHandle: true,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
             context: context,
             builder: (_) => const _AnPayRecipientPicker(dialog: true),
           )
@@ -91,7 +98,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
       return;
     }
 
-    // Let AlertDialog/TextField finish deactivation before pushing a new route.
+    // Let Sheet/TextField finish deactivation before pushing a new route.
     // Pushing immediately while the dialog's inherited dependencies are still
     // being removed can trigger "_dependents.isEmpty" / wrong build scope.
     await WidgetsBinding.instance.endOfFrame;
@@ -195,7 +202,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
                   TextButton.icon(
                     onPressed: () => _openAnPayTransfer(dialog: true),
                     icon: const Icon(Icons.add),
-                    label: const Text('Nhập mã ví hoặc số điện thoại'),
+                    label: const Text('Nhập mã ví AnPay'),
                   ),
                 ],
               ),
@@ -220,7 +227,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen>
     if (recipients.isEmpty) {
       return _emptyState(
         'Chưa có người nhận gần đây',
-        'Nhập mã ví hoặc số điện thoại để chuyển đến ví AnPay.',
+        'Nhập mã ví AnPay để chuyển tiền.',
       );
     }
     return Column(
@@ -328,15 +335,10 @@ class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
 
   void _submit() {
     final value = _controller.text.trim().toUpperCase();
-    final compact = value.replaceAll(RegExp(r'[\s().-]'), '');
-    final isWallet = RegExp(r'^(?:ANP[0-9]{9}|[0-9]{9})$').hasMatch(compact);
-    final isPhone = RegExp(
-      r'^(?:0[0-9]{9}|(?:\+84|84|0084)[0-9]{9})$',
-    ).hasMatch(compact);
-    if (!isWallet && !isPhone) {
-      setState(() {
-        _validationError = 'Nhập mã ví ANP + 9 số hoặc SĐT Việt Nam hợp lệ.';
-      });
+    final match = RegExp(r'^(?:ANP)?([0-9]{9})$').firstMatch(value);
+    if (match == null) {
+      setState(() => _validationError = 'Mã ví gồm ANP và 9 chữ số.');
+      _focusNode.requestFocus();
       return;
     }
 
@@ -345,7 +347,7 @@ class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
     _focusNode.unfocus();
     Navigator.of(context).pop(
       PaymentAccount(
-        accountNumber: value,
+        accountNumber: 'ANP${match.group(1)}',
         name: 'Người nhận AnPay',
         provider: 'ANPAY Internal',
       ),
@@ -365,14 +367,24 @@ class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
       controller: _controller,
       focusNode: _focusNode,
       autofocus: widget.dialog,
+      autocorrect: false,
+      enableSuggestions: false,
       textCapitalization: TextCapitalization.characters,
       textInputAction: TextInputAction.done,
+      onTapOutside: (_) => _focusNode.unfocus(),
       decoration: InputDecoration(
-        labelText: 'Mã ví hoặc số điện thoại',
-        hintText: 'ANP123456789 / 0331234567',
+        hintText: 'ANP123456789',
+        prefixIcon: Icon(
+          Icons.account_balance_wallet_outlined,
+          color: colors.primary,
+        ),
         errorText: _validationError,
         filled: true,
         fillColor: colors.surfaceContainerLowest,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
       onChanged: (_) {
@@ -380,26 +392,64 @@ class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
       },
       onSubmitted: (_) => _submit(),
     );
-    const hint = Text('Nhập mã ví hoặc số điện thoại đã đăng ký AnPay.');
+    final label = Text('Mã ví người nhận', style: theme.textTheme.titleSmall);
+    final hint = Text(
+      'Nhập mã ví đầy đủ hoặc 9 số sau ANP.',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: colors.onSurfaceVariant,
+      ),
+    );
     final continueButton = FilledButton(
       onPressed: _submit,
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       child: const Text('Tiếp tục'),
     );
 
     if (widget.dialog) {
-      return AlertDialog(
-        title: const Text('Chuyển nội bộ AnPay'),
-        scrollable: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [input, const SizedBox(height: 8), hint],
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        actions: [
-          TextButton(onPressed: _cancel, child: const Text('Hủy')),
-          continueButton,
-        ],
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Chuyển đến ví AnPay',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Đóng',
+                      onPressed: _cancel,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                label,
+                const SizedBox(height: 8),
+                input,
+                const SizedBox(height: 8),
+                hint,
+                const SizedBox(height: 20),
+                continueButton,
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -413,7 +463,7 @@ class _AnPayRecipientPickerState extends State<_AnPayRecipientPicker> {
           padding: const EdgeInsets.all(16),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            Text('Chọn người nhận', style: theme.textTheme.headlineSmall),
+            label,
             const SizedBox(height: 12),
             input,
             const SizedBox(height: 8),

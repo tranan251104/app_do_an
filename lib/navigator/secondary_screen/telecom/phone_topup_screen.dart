@@ -1,3 +1,4 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:flutter/material.dart';
@@ -91,7 +92,7 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                           });
                           setState(() {
                             _selectedAmount = amount;
-                            _amountController.text = amount.toString();
+                            _amountController.text = formatVndInput(amount);
                           });
                         },
                         selectedColor: colors.primary,
@@ -111,6 +112,7 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                   TextField(
                     controller: _amountController,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
                       hintText: "Nhập số tiền (VNĐ)",
                       border: OutlineInputBorder(

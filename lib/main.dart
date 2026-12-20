@@ -311,6 +311,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
         fontFamily: 'Inter',
         scaffoldBackgroundColor: const Color(0xFFF7F5FB),
+        inputDecorationTheme: const InputDecorationThemeData(
+          filled: true,
+          fillColor: Colors.white,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            borderSide: BorderSide(color: Color(0xFFCAC4D0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            borderSide: BorderSide(color: Color(0xFF5734B5), width: 2),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size(0, 48),

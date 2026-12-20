@@ -20,7 +20,7 @@ class SmartOtpOnboardingScreen extends StatefulWidget {
 class _SmartOtpOnboardingScreenState extends State<SmartOtpOnboardingScreen> {
   bool _loading = true;
   bool _setupRequired = false;
-  bool _missingLocalKey = false;
+  String? _previousDeviceId;
   bool _signedEnrollment = false;
   String? _error;
 
@@ -41,7 +41,7 @@ class _SmartOtpOnboardingScreenState extends State<SmartOtpOnboardingScreen> {
     setState(() {
       _loading = true;
       _setupRequired = false;
-      _missingLocalKey = false;
+      _previousDeviceId = null;
       _error = null;
     });
     try {
@@ -57,11 +57,9 @@ class _SmartOtpOnboardingScreenState extends State<SmartOtpOnboardingScreen> {
           if (mounted) context.go(_nextRoute);
           return;
         }
-        setState(() {
-          _missingLocalKey = true;
-          _loading = false;
-        });
-        return;
+        if (!mounted) return;
+        if (deviceId.isEmpty) throw StateError('Thiếu mã thiết bị Smart OTP.');
+        _previousDeviceId = deviceId;
       }
 
       final signedEnrollment = SmartOtpRepository.supportsSignedEnrollment(
@@ -111,191 +109,41 @@ class _SmartOtpOnboardingScreenState extends State<SmartOtpOnboardingScreen> {
     if (mounted) context.go('/welcome');
   }
 
-  Future<void> _manageDevices() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const SmartOtpManagementScreen()),
-    );
-    if (mounted) await _check();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final title = _loading
-        ? 'Đang kiểm tra thiết bị'
-        : _missingLocalKey
-        ? 'Kích hoạt lại Smart OTP'
-        : 'Chưa thể kiểm tra Smart OTP';
-    final description = _missingLocalKey
-        ? 'AnPay không tìm thấy khóa xác thực trên bản cài này. Bạn có thể gặp bước này sau khi cài lại ứng dụng trên cùng một điện thoại.'
-        : _error ?? 'Vui lòng đợi trong giây lát.';
-
-    // Both hardware Back and the app-bar back arrow must not skip activation.
+    if (_setupRequired) {
+      return SmartOtpSetupScreen(
+        mandatory: true,
+        previousDeviceId: _previousDeviceId,
+        signedEnrollment: _signedEnrollment,
+        onActivated: _check,
+        onLogout: _logout,
+      );
+    }
     return PopScope(
       canPop: false,
-      child: _setupRequired
-          ? SmartOtpSetupScreen(
-              mandatory: true,
-              signedEnrollment: _signedEnrollment,
-              onActivated: _check,
-            )
-          : Scaffold(
-              appBar: AppBar(
-                automaticallyImplyLeading: false,
-                centerTitle: true,
-                backgroundColor: theme.scaffoldBackgroundColor,
-                surfaceTintColor: Colors.transparent,
-                title: const Text('AnPay Smart OTP'),
-              ),
-              body: SafeArea(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                      children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Icon(
-                              _loading
-                                  ? Icons.security_outlined
-                                  : _missingLocalKey
-                                  ? Icons.phonelink_lock_outlined
-                                  : Icons.error_outline,
-                              color: colors.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            height: 1.5,
-                          ),
-                        ),
-                        if (_missingLocalKey) ...[
-                          const SizedBox(height: 24),
-                          const _ReactivationSteps(),
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.info_outline,
-                                  size: 18,
-                                  color: colors.onPrimaryContainer,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Việc kích hoạt lại chỉ thay đổi đăng ký Smart OTP. Tài khoản và số dư được giữ nguyên.',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colors.onPrimaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (_loading) ...[
-                          const SizedBox(height: 24),
-                          const LinearProgressIndicator(),
-                        ] else ...[
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 52),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: _missingLocalKey
-                                ? _manageDevices
-                                : _check,
-                            child: Text(
-                              _missingLocalKey
-                                  ? 'Bắt đầu kích hoạt lại'
-                                  : 'Thử lại',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          if (_missingLocalKey) ...[
-                            const SizedBox(height: 8),
-                            OutlinedButton(
-                              onPressed: _check,
-                              child: const Text('Kiểm tra lại thiết bị'),
-                            ),
-                          ],
-                          TextButton(
-                            onPressed: _logout,
-                            child: const Text('Đăng xuất'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-}
-
-class _ReactivationSteps extends StatelessWidget {
-  const _ReactivationSteps();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.link_off_outlined, color: colors.primary),
-            title: const Text('Thu hồi đăng ký cũ'),
-            subtitle: const Text('Xác nhận trong mục Thiết bị Smart OTP.'),
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('AnPay Smart OTP'),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              if (_loading) ...[
+                const Text('Đang kiểm tra thiết bị'),
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
+              ] else ...[
+                Text(_error ?? 'Chưa thể kiểm tra Smart OTP.'),
+                const SizedBox(height: 24),
+                FilledButton(onPressed: _check, child: const Text('Thử lại')),
+                TextButton(onPressed: _logout, child: const Text('Đăng xuất')),
+              ],
+            ],
           ),
-          const Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            leading: Icon(Icons.verified_user_outlined, color: colors.primary),
-            title: const Text('Kích hoạt trên điện thoại này'),
-            subtitle: const Text('Làm theo hướng dẫn để thiết lập Smart OTP.'),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -70,10 +70,6 @@ class _InputFieldState extends State<_InputField> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final authBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: colors.outlineVariant),
-    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: TextField(
@@ -86,20 +82,10 @@ class _InputFieldState extends State<_InputField> {
           contentPadding: widget.authLayout
               ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
               : null,
-          enabledBorder: widget.authLayout ? authBorder : null,
-          focusedBorder: widget.authLayout
-              ? authBorder.copyWith(
-                  borderSide: BorderSide(color: colors.primary, width: 2),
-                )
-              : null,
           hintText: widget.hint,
           hintStyle: const TextStyle(color: Colors.grey),
           filled: true,
           fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
           suffixIcon: widget.obscure
               ? IconButton(
                   onPressed: () {

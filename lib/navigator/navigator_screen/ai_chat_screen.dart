@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/features/ai/chat_input_policy.dart';
 
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
@@ -21,9 +22,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _messages.add({
       'role': 'ai',
       'text':
-          'Bạn có thể hỏi số dư, giao dịch gần đây, cách lập ngân sách, '
-          'tiết kiệm, quản lý chi tiêu hoặc an toàn giao dịch. '
-          'Vui lòng tránh nhập OTP, mật khẩu, mã PIN và số tài khoản.',
+          'Bạn có thể hỏi về ví của mình hoặc các chủ đề khác. AnPay tự tra cứu '
+          'dữ liệu tài khoản và có thể gửi câu hỏi khác tới OpenAI. '
+          'Đừng nhập email, số điện thoại, mật khẩu, mã xác thực (OTP, PIN, '
+          'token) hay thông tin tài khoản của người khác.',
     });
   }
 
@@ -49,6 +51,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
   Future<void> _sendMessage() async {
     final text = _textController.text.trim();
     if (text.isEmpty || _isLoading) return;
+    final warning = ChatInputPolicy.warning(text);
+    if (warning != null) {
+      _textController.clear();
+      setState(() {
+        _messages.add({'role': 'error', 'text': warning});
+      });
+      _scrollToBottom();
+      return;
+    }
 
     setState(() {
       _messages.add({'role': 'user', 'text': text});

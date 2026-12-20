@@ -195,27 +195,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   controller: _passwordController,
                   obscure: true,
                 ),
-                if (!_isPhoneMode)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen(
-                            mode: PasswordFlowMode.forgot,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ForgotPasswordScreen(
+                                isPhoneMode: _isPhoneMode,
+                                initialIdentifier: _identifierController.text
+                                    .trim(),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      child: Text(
-                        'Quên mật khẩu?',
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          decoration: TextDecoration.underline,
-                        ),
+                    child: Text(
+                      'Quên mật khẩu?',
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        decoration: TextDecoration.underline,
                       ),
                     ),
                   ),
+                ),
                 const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleLogin,

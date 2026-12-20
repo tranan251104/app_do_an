@@ -1,3 +1,4 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import 'dart:async';
 
 import 'package:app_do_an/core/logging/app_logger.dart';
@@ -124,7 +125,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
   }
 
   Widget _buildHeroCard() {
-    final money = NumberFormat('#,###');
+    final money = NumberFormat.decimalPattern('vi');
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -376,7 +377,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
                 ('Trạm Cầu Giẽ - Ninh Bình', '24/08/2026 • 10:08', 30000),
               ]
             : const <(String, String, int)>[];
-        final money = NumberFormat('#,###');
+        final money = NumberFormat.decimalPattern('vi');
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
@@ -428,7 +429,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
   }
 
   void _showTopupHistory() {
-    final money = NumberFormat('#,###');
+    final money = NumberFormat.decimalPattern('vi');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -592,7 +593,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   void _setAmount(int amount) {
     setState(() {
       _amount = amount;
-      _amountController.text = amount.toString();
+      _amountController.text = formatVndInput(amount);
     });
   }
 
@@ -782,7 +783,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   }
 
   Widget _buildInputStep() {
-    final formatter = NumberFormat('#,###');
+    final formatter = NumberFormat.decimalPattern('vi');
     return ListView(
       key: const ValueKey('input'),
       padding: const EdgeInsets.all(16),
@@ -850,7 +851,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
               TextField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [VndInputFormatter()],
                 onChanged: (value) {
                   setState(() => _amount = _parsedAmount);
                 },
@@ -924,7 +925,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   }
 
   Widget _buildConfirmStep() {
-    final money = NumberFormat('#,###');
+    final money = NumberFormat.decimalPattern('vi');
     return ListView(
       key: const ValueKey('confirm'),
       padding: const EdgeInsets.all(16),
@@ -1160,7 +1161,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
 
   Widget _buildSuccessStep() {
     final tx = _completedTransaction!;
-    final money = NumberFormat('#,###');
+    final money = NumberFormat.decimalPattern('vi');
     final time = DateFormat('dd/MM/yyyy • HH:mm:ss').format(tx.createdAt);
 
     return ListView(

@@ -1,7 +1,7 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import '../../../navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/app_services.dart';
 import '../../../core/network/api_exception.dart';
@@ -78,7 +78,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
     }
   }
 
-  int get _value => int.tryParse(_amount.text) ?? 0;
+  int get _value => parseVndInput(_amount.text) ?? 0;
 
   Future<void> _scan() async {
     final account = await Navigator.of(context).push<PaymentAccount>(
@@ -239,10 +239,7 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
             onChanged: (_) => setState(() {}),
             enabled: !_busy && !_uncertainPrepare,
             keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(12),
-            ],
+            inputFormatters: const [VndInputFormatter(maxDigits: 12)],
             decoration: const InputDecoration(
               labelText: 'Số tiền lì xì',
               suffixText: '₫',
@@ -272,7 +269,9 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
                   selected: _value == value,
                   onSelected: _busy || _uncertainPrepare
                       ? null
-                      : (_) => setState(() => _amount.text = '$value'),
+                      : (_) => setState(
+                          () => _amount.text = formatVndInput(value),
+                        ),
                 ),
             ],
           ),

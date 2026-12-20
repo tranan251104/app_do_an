@@ -1,3 +1,4 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -6,8 +7,6 @@ import 'package:app_do_an/navigator/navigator_tabbar/schedule_tabbar.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 
 class RechargeScreen extends StatefulWidget {
   const RechargeScreen({super.key});
@@ -65,7 +64,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
     AppLogger.action('TOPUP quick amount pressed', {'amount': value});
     setState(() {
       _amount = value;
-      _controller.text = value.toString();
+      _controller.text = formatVndInput(value);
     });
   }
 
@@ -166,7 +165,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
             'availableBalance': _walletBalance,
           },
         );
-        await Navigator.of(context).push<void>(
+        final returnHome = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
             builder: (_) => _RechargeResultScreen(
               amount: backendAmount ?? amount,
@@ -174,10 +173,11 @@ class _RechargeScreenState extends State<RechargeScreen> {
             ),
           ),
         );
-      } else {
-        _show(
-          'Giao dịch chưa hoàn tất hoặc đã bị hủy. Số dư đã được tải lại từ backend.',
-        );
+        if (returnHome == true &&
+            mounted &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop();
+        }
       }
     } on ApiException catch (e, stackTrace) {
       AppLogger.error(
@@ -231,9 +231,9 @@ class _RechargeScreenState extends State<RechargeScreen> {
               controller: _controller,
               enabled: !_isLoading,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: const [VndInputFormatter()],
               onChanged: (value) =>
-                  setState(() => _amount = int.tryParse(value) ?? 0),
+                  setState(() => _amount = parseVndInput(value) ?? 0),
               style: theme.textTheme.headlineSmall?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.w800,
@@ -342,7 +342,7 @@ class _RechargeResultScreen extends StatelessWidget {
               label: const Text('Xem lịch sử giao dịch'),
             ),
             TextButton(
-              onPressed: () => context.go('/tabbar'),
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Về trang chủ'),
             ),
           ],

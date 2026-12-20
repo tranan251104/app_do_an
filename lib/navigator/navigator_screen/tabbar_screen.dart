@@ -76,6 +76,7 @@ class _TabbarScreenState extends State<TabbarScreen> {
           index: _selectedIndex,
           children: [
             HomeTabbar(
+              isActive: _selectedIndex == 0,
               initialAction: widget.homeAction,
               navigationToken: widget.navigationToken,
             ),

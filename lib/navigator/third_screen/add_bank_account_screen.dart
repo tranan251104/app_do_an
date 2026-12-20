@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/model/bank_catalog.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
@@ -90,20 +91,10 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
+                    child: AnPaySearchField(
                       controller: searchController,
-                      autofocus: false,
-                      decoration: InputDecoration(
-                        hintText: 'Tìm theo tên hoặc mã ngân hàng',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: Colors.grey.shade100,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
                       onChanged: (value) => setSheetState(() => query = value),
+                      hintText: 'Tìm theo tên hoặc mã ngân hàng',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -230,50 +221,50 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
             child: ListView(
               padding: const EdgeInsets.only(top: 12),
               children: [
-                Container(
-                  color: Colors.white,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    leading: _selectedBank == null
-                        ? const CircleAvatar(child: Icon(Icons.account_balance))
-                        : _BankLogo(bank: _selectedBank!, size: 46),
-                    title: const Text('Ngân hàng nhận'),
-                    subtitle: Text(
-                      _selectedBank?.name ?? 'Chọn ngân hàng',
-                      style: TextStyle(
-                        color: _selectedBank == null
-                            ? Colors.grey
-                            : Colors.black,
-                        fontWeight: _selectedBank == null
-                            ? FontWeight.normal
-                            : FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _chooseBank,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Ngân hàng nhận',
+                        prefixIcon: _selectedBank == null
+                            ? const Icon(Icons.account_balance_outlined)
+                            : Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: _BankLogo(
+                                  bank: _selectedBank!,
+                                  size: 28,
+                                ),
+                              ),
+                        suffixIcon: const Icon(Icons.keyboard_arrow_down),
+                      ),
+                      child: Text(
+                        _selectedBank?.name ?? 'Chọn ngân hàng',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _chooseBank,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Container(
-                  color: Colors.white,
+                const SizedBox(height: 16),
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
                     controller: _accountController,
                     decoration: const InputDecoration(
                       labelText: 'Số tài khoản',
                       hintText: 'Nhập 6 - 20 chữ số',
-                      border: InputBorder.none,
+                      filled: true,
+                      fillColor: Colors.white,
                       prefixIcon: Icon(Icons.credit_card),
                     ),
                     keyboardType: TextInputType.number,
                   ),
                 ),
-                const Divider(height: 1),
-                Container(
-                  color: Colors.white,
+                const SizedBox(height: 16),
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
                     controller: _ownerController,
@@ -281,12 +272,13 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Tên người nhận (giả lập)',
                       hintText: 'NGUYEN VAN A',
-                      border: InputBorder.none,
+                      filled: true,
+                      fillColor: Colors.white,
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 16),
                 Container(
                   color: Colors.white,
                   child: SwitchListTile(

@@ -1,3 +1,5 @@
+import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
@@ -639,26 +641,11 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                AnPaySearchField(
                   key: const Key('financial-product-search'),
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
-                  decoration: InputDecoration(
-                    hintText: 'Tìm sản phẩm hoặc nhà cung cấp',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                            icon: const Icon(Icons.close),
-                          ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                  hintText: 'Tìm sản phẩm hoặc nhà cung cấp',
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -909,8 +896,9 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
-                    initialValue: product.amount.toString(),
+                    initialValue: formatVndInput(product.amount),
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: const InputDecoration(
                       labelText: 'Số tiền muốn vay',
                       suffixText: 'đ',

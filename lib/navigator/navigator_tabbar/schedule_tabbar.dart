@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'dart:async';
 
 import 'package:app_do_an/core/app_services.dart';
@@ -209,22 +210,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     });
 
     try {
-      final result = await AppServices.transaction.list(
-        page: 0,
-        size: _pageSize,
-        type: _type,
-        direction: _direction,
-        status: _status,
-        keyword: window.keyword,
-        from: window.from,
-        to: window.to,
-      );
-      if (!mounted || requestVersion != _requestVersion) return;
-      setState(() {
-        _transactions = result.items;
-        _page = 0;
-        _hasMore = result.hasMore;
-      });
+      await _fetchHistory(0, requestVersion, window);
     } on ApiException catch (e) {
       if (!mounted || requestVersion != _requestVersion) return;
       setState(() => _error = e.message);
@@ -242,8 +228,27 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     final nextPage = _page + 1;
     setState(() => _loadingMore = true);
     try {
+      await _fetchHistory(nextPage, requestVersion, window);
+    } on ApiException catch (e) {
+      if (mounted && requestVersion == _requestVersion) _show(e.message);
+    } finally {
+      if (mounted && requestVersion == _requestVersion) {
+        setState(() => _loadingMore = false);
+      }
+    }
+  }
+
+  Future<void> _fetchHistory(
+    int page,
+    int requestVersion,
+    ({String? keyword, DateTime from, DateTime to}) window,
+  ) async {
+    final knownIds = _transactions.map((tx) => tx['id']?.toString()).toSet();
+    final visible = <Map<String, dynamic>>[];
+    // A page may contain only pending payments, leaving nothing to scroll.
+    while (mounted && requestVersion == _requestVersion) {
       final result = await AppServices.transaction.list(
-        page: nextPage,
+        page: page,
         size: _pageSize,
         type: _type,
         direction: _direction,
@@ -253,23 +258,24 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
         to: window.to,
       );
       if (!mounted || requestVersion != _requestVersion) return;
-      final knownIds = _transactions
-          .map((item) => item['id']?.toString())
-          .toSet();
-      final extra = result.items
-          .where((item) => !knownIds.contains(item['id']?.toString()))
-          .toList();
-      setState(() {
-        _transactions = [..._transactions, ...extra];
-        _page = nextPage;
-        _hasMore = result.hasMore;
-      });
-    } on ApiException catch (e) {
-      if (mounted && requestVersion == _requestVersion) _show(e.message);
-    } finally {
-      if (mounted && requestVersion == _requestVersion) {
-        setState(() => _loadingMore = false);
+
+      for (final tx in result.items) {
+        final status = tx['status']?.toString().toUpperCase();
+        if (status != 'COMPLETED' && status != 'FAILED') continue;
+        final id = tx['id']?.toString();
+        if (id == null || knownIds.add(id)) visible.add(tx);
       }
+      if (!result.hasMore ||
+          visible.length >= _pageSize ||
+          result.items.isEmpty) {
+        setState(() {
+          _transactions = [..._transactions, ...visible];
+          _page = page;
+          _hasMore = result.hasMore && result.items.isNotEmpty;
+        });
+        return;
+      }
+      page++;
     }
   }
 
@@ -453,22 +459,8 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                                       setSheetState(() => draftStatus = value),
                                 ),
                                 _choiceChip(
-                                  'Đang xử lý',
-                                  'PENDING',
-                                  draftStatus,
-                                  (value) =>
-                                      setSheetState(() => draftStatus = value),
-                                ),
-                                _choiceChip(
                                   'Thất bại',
                                   'FAILED',
-                                  draftStatus,
-                                  (value) =>
-                                      setSheetState(() => draftStatus = value),
-                                ),
-                                _choiceChip(
-                                  'Đã hủy',
-                                  'CANCELLED',
                                   draftStatus,
                                   (value) =>
                                       setSheetState(() => draftStatus = value),
@@ -692,33 +684,14 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: AnPaySearchField(
                         controller: _searchController,
                         onChanged: _onSearchChanged,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'Tìm tên, mã giao dịch hoặc ngân hàng',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _searchController.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {});
-                                    loadTransactions();
-                                  },
-                                  icon: const Icon(Icons.close),
-                                ),
-                          filled: true,
-                          fillColor: Colors.grey.shade100,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 0,
-                          ),
-                          border: OutlineInputBorder(
-                            borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                        onClear: () {
+                          _searchDebounce?.cancel();
+                          loadTransactions();
+                        },
+                        hintText: 'Tìm tên, mã giao dịch hoặc ngân hàng',
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -905,6 +878,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     final bankName = tx['bankName']?.toString();
     final status = tx['status']?.toString() ?? '';
 
+    final failedDemo = tx['type'] == 'UTILITY_DEMO' && status == 'FAILED';
+    final sign = failedDemo ? '' : (incoming ? '+' : '-');
+
     final subtitleParts = <String>[
       if (counterpartyName != null && counterpartyName.isNotEmpty)
         counterpartyName,
@@ -937,7 +913,11 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                 ),
                 child: Icon(
                   incoming ? Icons.south_west : Icons.north_east,
-                  color: incoming ? Colors.green.shade700 : Colors.red.shade700,
+                  color: failedDemo
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : (incoming
+                            ? Colors.green.shade700
+                            : Colors.red.shade700),
                 ),
               ),
               const SizedBox(width: 12),
@@ -991,9 +971,13 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
               ),
               const SizedBox(width: 8),
               Text(
-                '${incoming ? '+' : '-'}${NumberFormat('#,###', 'vi_VN').format(amount)} ₫',
+                '$sign${NumberFormat('#,###', 'vi_VN').format(amount)} ₫',
                 style: TextStyle(
-                  color: incoming ? Colors.green.shade700 : Colors.red.shade700,
+                  color: failedDemo
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : (incoming
+                            ? Colors.green.shade700
+                            : Colors.red.shade700),
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
                 ),

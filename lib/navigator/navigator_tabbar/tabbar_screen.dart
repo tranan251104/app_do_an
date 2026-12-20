@@ -41,7 +41,7 @@ class _TabbarScreenState extends State<TabbarScreen> {
         body: IndexedStack(
           index: _selectedIndex,
           children: [
-            const HomeTabbar(),
+            HomeTabbar(isActive: _selectedIndex == 0),
             const TopUpTabbar(),
             QRScanScreen(isTab: true, isActive: _selectedIndex == 2),
             ScheduleTabbar(key: _historyKey),

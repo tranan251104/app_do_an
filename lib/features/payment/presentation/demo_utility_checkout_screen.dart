@@ -28,7 +28,7 @@ class DemoUtilityCheckoutScreen extends StatefulWidget {
 }
 
 class _DemoUtilityCheckoutScreenState extends State<DemoUtilityCheckoutScreen> {
-  final _idempotencyKey = IdempotencyKey.generate();
+  String _idempotencyKey = IdempotencyKey.generate();
   Map<String, dynamic>? _quote;
   Map<String, dynamic>? _receipt;
   String? _transactionId;
@@ -91,6 +91,14 @@ class _DemoUtilityCheckoutScreenState extends State<DemoUtilityCheckoutScreen> {
       if (!mounted) return;
       if (prepared['status'] == 'COMPLETED') {
         setState(() => _receipt = prepared);
+        return;
+      }
+      if (prepared['status'] == 'FAILED') {
+        setState(() {
+          _transactionId = null;
+          _idempotencyKey = IdempotencyKey.generate();
+          _error = 'Yêu cầu đã thất bại. Ví chưa bị trừ tiền. Hãy xác nhận lại để tạo yêu cầu mới.';
+        });
         return;
       }
       final reviewedQuote = _quote!;
