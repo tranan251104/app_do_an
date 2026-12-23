@@ -22,10 +22,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _messages.add({
       'role': 'ai',
       'text':
-          'Bạn có thể hỏi về ví của mình hoặc các chủ đề khác. AnPay tự tra cứu '
-          'dữ liệu tài khoản và có thể gửi câu hỏi khác tới OpenAI. '
-          'Đừng nhập email, số điện thoại, mật khẩu, mã xác thực (OTP, PIN, '
-          'token) hay thông tin tài khoản của người khác.',
+          'AnPay gửi từng câu hỏi hợp lệ đến OpenAI. Khi cần, AnPay tra cứu '
+          'dữ liệu ví của bạn và hiển thị kết quả trực tiếp. '
+          'Đừng nhập mật khẩu, OTP, PIN, token, địa chỉ email, số điện thoại '
+          'hoặc thông tin tài khoản của người khác.',
     });
   }
 

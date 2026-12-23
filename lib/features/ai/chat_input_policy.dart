@@ -8,34 +8,25 @@ abstract final class ChatInputPolicy {
     r'(?<!\d)(?:(?:0|(?:00[\s().-]*)?84)(?:[\s().-]*\d){8,10}|\+(?:[\s().-]*\d){8,15})(?!\d)',
   );
   static final _token = RegExp(
-    r'\b(?:bearer\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]{12,}|AIza[\w-]{30,}'
+    r'\b(?:bearer\s+(?!token\b)\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]{12,}|AIza[\w-]{30,}'
     r'|[\w-]{16,}:APA91[\w-]+|(?:[\w-]*token|jwt|api[ _-]?key|secret[ _-]?key)'
     r'''["']?\s*(?:[:=]\s*["']?\S+|\s+[\w.-]{8,}))''',
     caseSensitive: false,
   );
-  static final _monthYear = RegExp(
-    r'\bthang\s+(?:0?[1-9]|1[0-2])(?:\s+|[./-])(?:19|20)\d{2}\b',
-  );
+  // Only input formats. Language and ownership are evaluated on the server.
   static final _code = RegExp(
-    r'^(?:\d[\s.-]*){4,8}$|(?<!\d)(?<!\d\.)\d(?:[ .-]*\d){5}(?!\d|[.]\d|\s*(?:vnd|dong|d|₫))'
-    r'|(?:^|[^a-z])(?:o[\s.-]*t[\s.-]*p|p[\s.-]*i[\s.-]*n|ma xac (?:thuc|nhan))(?![a-z])'
-    r'[^\d]{0,40}(?:\d[\s.-]*){4,8}',
+    r'^\d(?:[ .-]*\d){3,7}$'
+    r'|\b(?:o[\s.-]*t[\s.-]*p|p[\s.-]*i[\s.-]*n)[\s:=.-]*\d(?:[\s.-]*\d){3,7}\b'
+    r'|(?<!\d)\d(?:[\s-]+\d){3,7}(?!\d)'
+    r'|(?<![\d./])\d{6}[.!?]*$',
+    caseSensitive: false,
   );
-  static final _password = RegExp(
-    r'(?:^|[^a-z])(?:mat\s*khau|mat\s*ma|password|passcode|mk|token|jwt|api[ _-]?key)(?:\s+(?:cua\s+(?:toi|minh|em)|hien tai|moi|cu))?'
-    r'(?:(?:\s*[:=]\s*|\s+la\s+)(?!gi\b)\S+|\s+\S*[0-9@#!$%]\S*)'
-    r'|^(?=\S*[a-z])(?=\S*\d)(?=\S*[^a-z\d])\S{8,128}$',
+  static final _opaque = RegExp(
+    r'\b[A-Za-z][a-z]{3,}[A-Z][a-zA-Z]{3,}\b'
+    r'|(?<!\S)(?=\S{8,128}(?:\s|$))(?=\S*[a-zA-Z])(?=\S*\d)'
+    r'(?![tT]\d{1,2}[/.-]\d{4}(?:\s|$))(?=\S*[@#!$%_])\S+',
   );
-  static final _account = RegExp(
-    r'\b(?:tai khoan|stk|vi|so du|giao dich|thong tin ca nhan|so dien thoai|sdt|email|mail|ho so|ten|dia chi|ngay sinh|gioi tinh|ngan hang'
-    r'|chi tieu|thu chi|khoan chi|thu nhap|tien ich|dich vu|tinh nang|da chi|da tieu)\b',
-  );
-  static final _otherOwner = RegExp(
-    r'\b(?:nguoi khac|nguoi dung khac|nguoi nhan|nguoi gui|ban toi|ban minh'
-    r'|cua (?!(?:chinh )?(?:ca nhan )?(?:toi|minh|em)\b|(?:vi|tai khoan|anpay|app|ung dung|thang|nam nay|ngan hang|viec|mot|cac|nhung|dich vu|tinh nang|phuong phap)\b)\w+'
-    r'|(?:tai khoan|vi) (?:anh|chi|ong|ba|ban|nguoi|khach hang) \w+'
-    r'|(?:tai khoan|vi|stk) (?:so )?(?:anp)?\d+|cua em (?:toi|minh|trai|gai))\b',
-  );
+  static final _groupedAmount = RegExp(r'^[1-9]\d{0,2}(?:\.\d{3})+$');
 
   static String? warning(String text) {
     final clean = text
@@ -49,28 +40,19 @@ abstract final class ChatInputPolicy {
       return 'Tin nhắn chưa được gửi. Hãy bỏ số điện thoại hoặc địa chỉ email. '
           'Bạn có thể hỏi “Email của tôi là gì?” mà không cần nhập địa chỉ.';
     }
-    final value = clean
-        .toLowerCase()
-        .replaceAll(RegExp('[àáạảãâầấậẩẫăằắặẳẵ]'), 'a')
-        .replaceAll(RegExp('[èéẹẻẽêềếệểễ]'), 'e')
-        .replaceAll(RegExp('[ìíịỉĩ]'), 'i')
-        .replaceAll(RegExp('[òóọỏõôồốộổỗơờớợởỡ]'), 'o')
-        .replaceAll(RegExp('[ùúụủũưừứựửữ]'), 'u')
-        .replaceAll(RegExp('[ỳýỵỷỹ]'), 'y')
-        .replaceAll('đ', 'd');
+    final year = clean.length == 4 ? int.tryParse(clean) : null;
+    if ((year != null && year >= 1900 && year <= 2099) ||
+        (_groupedAmount.hasMatch(clean) &&
+            clean.replaceAll('.', '').length <= 8)) {
+      return 'Tin nhắn chưa được gửi. Hãy thêm đơn vị tiền tệ '
+          'hoặc câu hỏi, và giữ kín OTP, PIN.';
+    }
     if (_token.hasMatch(clean) ||
-        _code.hasMatch(value.replaceAll(_monthYear, ' ')) ||
-        _password.hasMatch(value)) {
+        _code.hasMatch(clean) ||
+        _opaque.hasMatch(clean)) {
       return 'Tin nhắn chưa được gửi. Hãy bỏ token, OTP, PIN hoặc mật khẩu.';
     }
-    final words = value.replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
-    if (_account.hasMatch(words) &&
-        (_otherOwner.hasMatch(words) ||
-            RegExp(
-              r'(?:của|cua|ví|vi|tài khoản|tai khoan)\s+Minh\b',
-            ).hasMatch(clean))) {
-      return 'Tin nhắn chưa được gửi. Bạn chỉ có thể hỏi về tài khoản của mình.';
-    }
+    // Ownership and access intent are checked by the backend for the signed-in session.
     return null;
   }
 }

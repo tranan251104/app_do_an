@@ -59,6 +59,8 @@ class AppLogger {
   static dynamic sanitize(dynamic value, {String? key}) {
     final normalizedKey = key?.toLowerCase() ?? '';
     const hiddenParts = [
+      'phone',
+      'identifier',
       'password',
       'token',
       'authorization',

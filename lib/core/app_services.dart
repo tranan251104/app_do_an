@@ -1,5 +1,4 @@
 import '../features/auth/data/auth_repository.dart';
-import '../features/auth/data/firebase_phone_auth_service.dart';
 import '../features/beneficiary/data/beneficiary_repository.dart';
 import '../features/catalog/data/catalog_repository.dart';
 import '../features/notification/data/notification_repository.dart';
@@ -23,8 +22,7 @@ class AppServices {
   static final tokens = TokenStorage();
   static final api = ApiClient(tokens);
 
-  static final phoneAuth = FirebasePhoneAuthService();
-  static final auth = AuthRepository(api, tokens, phoneAuth);
+  static final auth = AuthRepository(api, tokens);
   static final user = UserRepository(api);
   static final wallet = WalletRepository(api);
   static final transfer = TransferRepository(api);

@@ -1,3 +1,4 @@
+import 'package:app_do_an/features/auth/password_policy.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -26,15 +27,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  String? _validatePassword(String value) {
-    if (value.length < 8) return 'Mật khẩu phải có ít nhất 8 ký tự';
-    return null;
-  }
-
   Future<void> _resetPassword() async {
     AppLogger.action('RESET PASSWORD button pressed');
     final newPass = _passController.text;
-    final error = _validatePassword(newPass);
+    final error = PasswordPolicy.validate(newPass);
     if (error != null) {
       _show(error);
       return;
@@ -75,7 +71,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             const AuthHeader(
               showBrand: false,
               title: 'Tạo mật khẩu mới',
-              description: 'Mật khẩu phải có ít nhất 8 ký tự.',
+              description: PasswordPolicy.changeHint,
             ),
             const SizedBox(height: 16),
             buildInput(

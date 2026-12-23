@@ -57,7 +57,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+    });
     try {
       final identifier = widget.isPhoneMode
           ? normalizeVietnamesePhone(input)
@@ -122,7 +124,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               title: 'Lấy lại quyền truy cập',
               description: widget.isPhoneMode
                   ? 'Nhập số điện thoại đã đăng ký AnPay để khôi phục mật khẩu.'
-                  : 'Nhập email đã liên kết để nhận mã xác minh.',
+                  : 'Nhập email đã đăng ký để nhận mã xác minh.',
             ),
             const SizedBox(height: 24),
             buildInput(
@@ -142,7 +144,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: _loading ? null : _sendOtp,
+              onPressed: _loading ? null : () => _sendOtp(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5734B5),
                 minimumSize: const Size(double.infinity, 52),
@@ -152,9 +154,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
               child: _loading
                   ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text(
-                      'Gửi mã xác minh',
-                      style: TextStyle(
+                  : Text(
+                      widget.isPhoneMode
+                          ? 'Nhận mã qua thông báo AnPay'
+                          : 'Gửi mã xác minh',
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),

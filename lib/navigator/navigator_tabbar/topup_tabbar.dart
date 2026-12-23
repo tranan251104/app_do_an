@@ -2,7 +2,6 @@ import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_sc
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/model/promotion.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
-import 'package:app_do_an/navigator/service/partner_link_service.dart';
 import 'package:app_do_an/navigator/service/promotion_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -258,11 +257,6 @@ class _TopUpTabbarState extends State<TopUpTabbar>
                   onPressed: () => Navigator.of(context).pop(true),
                   child: const Text('Dùng ưu đãi demo'),
                 ),
-                if (promotion.demoBenefit == null)
-                  TextButton(
-                    onPressed: () => _openPartner(promotion.brand),
-                    child: const Text('Xem trang đối tác'),
-                  ),
               ],
             ),
           ),
@@ -291,15 +285,6 @@ class _TopUpTabbarState extends State<TopUpTabbar>
         ),
       ),
     );
-  }
-
-  Future<void> _openPartner(String brand) async {
-    final opened = await PartnerLinkService.open(brand);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Không thể mở trang $brand. Vui lòng thử lại.')),
-      );
-    }
   }
 
   IconData _iconFor(String iconKey) {

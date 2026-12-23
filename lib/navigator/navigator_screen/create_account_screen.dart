@@ -1,3 +1,4 @@
+import 'package:app_do_an/features/auth/password_policy.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/auth/data/email_otp_models.dart';
@@ -51,8 +52,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       _show('Vui lòng điền đầy đủ thông tin'.tr());
       return;
     }
-    if (password.length < 8) {
-      _show('Mật khẩu phải có ít nhất 8 ký tự');
+    final error = PasswordPolicy.validate(password);
+    if (error != null) {
+      _show(error);
       return;
     }
     if (!_isPhoneMode &&
@@ -110,9 +112,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       if (!mounted) return;
       context.go('/smart-otp/onboarding?next=profile');
     } on ApiException catch (e) {
-      _show(e.message);
+      if (mounted) _show(e.message);
     } catch (e) {
-      _show('Không thể đăng ký: $e');
+      if (mounted) _show('Không thể đăng ký. Vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -173,6 +175,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                   controller: _passwordController,
                   obscure: true,
                 ),
+                const SizedBox(height: 8),
+                const Text(PasswordPolicy.requirements),
                 const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleRegister,

@@ -41,7 +41,7 @@ Future<void> main() async {
   await EasyLocalization.ensureInitialized();
   AppLogger.success('APP', 'EasyLocalization initialized');
 
-  // Firebase remains only for FCM and the phone-link verification flow.
+  // Initialize Firebase for FCM notifications.
   // Account sessions and money state are owned by the AnPay backend.
   AppLogger.app('Firebase initialization started');
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
