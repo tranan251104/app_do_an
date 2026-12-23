@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class GenericPackageScreen extends StatefulWidget {
   final List<String> providers;
   final List<PackageModel> packages;
   final Map<String, List<PackageModel>>? packagesByProvider;
+  final bool showProviderPicker;
   final String providerLabel;
   final String packageLabel;
   final String searchHint;
@@ -36,6 +38,7 @@ class GenericPackageScreen extends StatefulWidget {
     required this.providers,
     this.packages = const [],
     this.packagesByProvider,
+    this.showProviderPicker = true,
     this.providerLabel = "Chọn nhà cung cấp",
     this.packageLabel = "Chọn gói hoặc dịch vụ",
     this.searchHint = "Tìm theo tên hoặc nội dung",
@@ -100,67 +103,53 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Chọn gói phù hợp',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.providerLabel,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: widget.providers.map((p) {
-                      final isSelected = _selectedProvider == p;
-                      return ChoiceChip(
-                        label: Text(p),
-                        selected: isSelected,
-                        onSelected: (val) {
-                          if (!val) return;
-                          AppLogger.action('SERVICE provider selected', {
-                            'screen': widget.title,
-                            'provider': p,
-                          });
-                          _searchController.clear();
-                          setState(() {
-                            _selectedProvider = p;
-                            _selectedPackage = null;
-                            _searchQuery = '';
-                          });
-                        },
-                        selectedColor: colors.primary,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 24),
-                  TextField(
+                  if (widget.showProviderPicker) ...[
+                    Text(
+                      'Chọn gói phù hợp',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      widget.providerLabel,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: widget.providers.map((p) {
+                        final isSelected = _selectedProvider == p;
+                        return ChoiceChip(
+                          label: Text(p),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            if (!val) return;
+                            AppLogger.action('SERVICE provider selected', {
+                              'screen': widget.title,
+                              'provider': p,
+                            });
+                            _searchController.clear();
+                            setState(() {
+                              _selectedProvider = p;
+                              _selectedPackage = null;
+                              _searchQuery = '';
+                            });
+                          },
+                          selectedColor: colors.primary,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.white : Colors.black,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                  AnPaySearchField(
                     key: const Key('package-search-field'),
                     controller: _searchController,
                     onChanged: (value) {
                       setState(() => _searchQuery = value);
                     },
-                    decoration: InputDecoration(
-                      hintText: widget.searchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchQuery.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: "Xóa tìm kiếm",
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                              icon: const Icon(Icons.close),
-                            ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                    hintText: widget.searchHint,
                   ),
                   const SizedBox(height: 12),
                   Row(

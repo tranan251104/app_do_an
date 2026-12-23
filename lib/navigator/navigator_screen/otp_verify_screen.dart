@@ -4,20 +4,21 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/reset_password_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 class OtpVerifyScreen extends StatefulWidget {
   final String identifier;
   final bool isPhoneMode;
-  final String? verificationId;
+  final String? demoOtp;
   final PasswordFlowMode mode;
 
   const OtpVerifyScreen({
     super.key,
     required this.identifier,
     this.isPhoneMode = false,
-    this.verificationId,
+    this.demoOtp,
     this.mode = PasswordFlowMode.forgot,
   });
 
@@ -33,7 +34,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     AppLogger.action('AUTH OTP verify button pressed', {
       'otpLength': _enteredOtp.length,
     });
-    if (_enteredOtp.length != 6) return;
+    if (_loading || _enteredOtp.length != 6) return;
     setState(() => _loading = true);
     try {
       if (widget.mode != PasswordFlowMode.forgot) {
@@ -48,6 +49,10 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
         _enteredOtp,
       );
       if (!mounted) return;
+      if (resetToken.trim().isEmpty) {
+        _show('Không nhận được phiên đặt lại mật khẩu. Vui lòng thử lại.');
+        return;
+      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -83,15 +88,49 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
             const AuthHeader(showBrand: false, title: 'Xác minh mã khôi phục'),
             const SizedBox(height: 16),
             Text(
-              'Mã OTP đã gửi đến ${widget.identifier}',
+              widget.isPhoneMode
+                  ? widget.demoOtp == null
+                        ? 'Mở thông báo AnPay trên thiết bị này để lấy mã khôi phục 6 số. Nếu chưa thấy mã, hãy kiểm tra quyền thông báo của ứng dụng.'
+                        : 'Nhập mã bên dưới để khôi phục mật khẩu cho số điện thoại có đuôi ${widget.identifier.substring(widget.identifier.length - 4)}.'
+                  : 'Kiểm tra hộp thư ${widget.identifier} để lấy mã khôi phục.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
+            if (widget.isPhoneMode && widget.demoOtp != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    const Text('MÃ KHÔI PHỤC DEMO'),
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.demoOtp!,
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            letterSpacing: 5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const Text(
+                      'Mã mô phỏng, không gửi qua SMS.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
             PinCodeTextField(
               appContext: context,
               length: 6,
               autoFocus: true,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (value) => setState(() => _enteredOtp = value),
               pinTheme: PinTheme(
                 shape: PinCodeFieldShape.box,

@@ -9,15 +9,33 @@ import 'api_exception.dart';
 
 class ApiClient {
   final TokenStorage tokens;
+  final Dio _refreshDio;
   late final Dio dio;
 
   Completer<void>? _refreshCompleter;
+  String? _refreshInFlight;
   int _requestSequence = 0;
   void Function()? onSessionReplaced;
+  void Function()? onSessionIdleTimeout;
 
-  static bool _isPrivateChat(RequestOptions request) => request.path == '/ai/chat';
+  static bool _isPrivateChat(RequestOptions request) =>
+      request.path == '/ai/chat';
 
-  ApiClient(this.tokens) {
+  Future<void> checkActiveSession() async {
+    final access = await tokens.accessToken();
+    if (access == null || access.isEmpty) return;
+    await dio.get<void>(
+      '/me',
+      options: Options(
+        receiveTimeout: const Duration(seconds: 8),
+        extra: const {'sessionCheck': true},
+      ),
+    );
+  }
+
+  ApiClient(this.tokens, {Dio? refreshDio})
+    : _refreshDio =
+          refreshDio ?? Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)) {
     AppLogger.app('ApiClient initializing', {'baseUrl': AppConfig.apiBaseUrl});
     dio = Dio(
       BaseOptions(
@@ -35,47 +53,59 @@ class ApiClient {
           final privateChat = _isPrivateChat(options);
           final requestId = ++_requestSequence;
           options.extra['_debugRequestId'] = requestId;
-          options.extra['_debugStartedAt'] = DateTime.now().millisecondsSinceEpoch;
+          options.extra['_debugStartedAt'] =
+              DateTime.now().millisecondsSinceEpoch;
 
-          final token = await tokens.accessToken();
+          final useProvidedCredentials =
+              options.extra['useProvidedCredentials'] == true;
+          final token = useProvidedCredentials
+              ? null
+              : await tokens.accessToken();
+          if (options.extra['retriedAfterRefresh'] == true &&
+              options.extra['_sessionBeforeRefresh'] != tokens.session.value) {
+            return handler.reject(
+              DioException.requestCancelled(
+                requestOptions: options,
+                reason: 'The login session has ended',
+              ),
+            );
+          }
           final hasAccessToken = token != null && token.isNotEmpty;
           if (hasAccessToken) {
             options.headers['Authorization'] = 'Bearer $token';
           }
 
-          AppLogger.api(
-            '--> REQUEST',
-            {
-              'id': requestId,
-              'method': options.method,
-              'url': options.uri.toString(),
-              'hasAccessToken': hasAccessToken,
-              if (!privateChat) 'query': AppLogger.sanitize(options.queryParameters),
-              if (!privateChat) 'body': AppLogger.sanitize(options.data),
-              'headerKeys': options.headers.keys.toList(),
-            },
-          );
+          AppLogger.api('--> REQUEST', {
+            'id': requestId,
+            'method': options.method,
+            'url': options.uri.toString(),
+            'hasAccessToken': hasAccessToken,
+            if (!privateChat)
+              'query': AppLogger.sanitize(options.queryParameters),
+            if (!privateChat) 'body': AppLogger.sanitize(options.data),
+            'headerKeys': options.headers.keys.toList(),
+          });
           handler.next(options);
         },
         onResponse: (response, handler) {
           final privateChat = _isPrivateChat(response.requestOptions);
           final requestId = response.requestOptions.extra['_debugRequestId'];
-          final startedAt = response.requestOptions.extra['_debugStartedAt'] as int?;
+          final startedAt =
+              response.requestOptions.extra['_debugStartedAt'] as int?;
           final durationMs = startedAt == null
               ? null
               : DateTime.now().millisecondsSinceEpoch - startedAt;
 
-          AppLogger.api(
-            '<-- RESPONSE',
-            {
-              'id': requestId,
-              'status': response.statusCode,
-              'method': response.requestOptions.method,
-              'url': response.requestOptions.uri.toString(),
-              'durationMs': durationMs,
-              if (!privateChat) 'body': AppLogger.sanitize(response.data),
-            },
-          );
+          AppLogger.api('<-- RESPONSE', {
+            'id': requestId,
+            'status': response.statusCode,
+            'method': response.requestOptions.method,
+            'url': response.requestOptions.uri.toString(),
+            'durationMs': durationMs,
+            if (!privateChat &&
+                response.requestOptions.extra['sessionCheck'] != true)
+              'body': AppLogger.sanitize(response.data),
+          });
           handler.next(response);
         },
         onError: (error, handler) async {
@@ -83,7 +113,8 @@ class ApiClient {
           final loggedError = privateChat ? null : error;
           final status = error.response?.statusCode;
           final requestId = error.requestOptions.extra['_debugRequestId'];
-          final startedAt = error.requestOptions.extra['_debugStartedAt'] as int?;
+          final startedAt =
+              error.requestOptions.extra['_debugStartedAt'] as int?;
           final durationMs = startedAt == null
               ? null
               : DateTime.now().millisecondsSinceEpoch - startedAt;
@@ -99,7 +130,8 @@ class ApiClient {
               'status': status ?? 'NO_RESPONSE',
               'dioType': error.type.toString(),
               'durationMs': durationMs,
-              if (!privateChat) 'response': AppLogger.sanitize(error.response?.data),
+              if (!privateChat)
+                'response': AppLogger.sanitize(error.response?.data),
             },
           );
 
@@ -118,48 +150,76 @@ class ApiClient {
               error: loggedError,
             );
           } else if (error.type == DioExceptionType.sendTimeout) {
-            AppLogger.error(
-              'API',
-              'SERVER SEND TIMEOUT',
-              error: loggedError,
-            );
+            AppLogger.error('API', 'SERVER SEND TIMEOUT', error: loggedError);
           } else if (status == 400) {
             AppLogger.warning('API', 'HTTP 400 BAD REQUEST');
           } else if (status == 401) {
-            AppLogger.warning('API', 'HTTP 401 UNAUTHORIZED - trying token refresh when possible');
+            AppLogger.warning(
+              'API',
+              'HTTP 401 UNAUTHORIZED - trying token refresh when possible',
+            );
           } else if (status == 403) {
-            AppLogger.error('API', 'HTTP 403 FORBIDDEN - server rejected permission/authentication');
+            AppLogger.error(
+              'API',
+              'HTTP 403 FORBIDDEN - server rejected permission/authentication',
+            );
           } else if (status == 404) {
-            AppLogger.error('API', 'HTTP 404 NOT FOUND - check backend endpoint/path');
+            AppLogger.error(
+              'API',
+              'HTTP 404 NOT FOUND - check backend endpoint/path',
+            );
           } else if (status == 409) {
             AppLogger.warning('API', 'HTTP 409 CONFLICT');
           } else if (status != null && status >= 500) {
             AppLogger.error('API', 'HTTP $status SERVER ERROR');
           }
 
-          final isRefreshCall = error.requestOptions.path.contains('/auth/refresh');
+          final request = error.requestOptions;
+          if (status != 401 ||
+              request.extra['useProvidedCredentials'] == true ||
+              request.extra['retriedAfterRefresh'] == true ||
+              request.path == '/auth/refresh' ||
+              request.headers['Authorization'] == null) {
+            return handler.next(error);
+          }
 
-          if (status != 401 || isRefreshCall) {
+          final session = tokens.session.value;
+          final accessAtFailure = await tokens.accessToken();
+          if (request.headers['Authorization'] != 'Bearer $accessAtFailure' ||
+              session != tokens.session.value) {
             return handler.next(error);
           }
 
           final refresh = await tokens.refreshToken();
+          if (session != tokens.session.value) return handler.next(error);
           if (refresh == null || refresh.isEmpty) {
-            AppLogger.warning('AUTH', '401 received but no refresh token exists; clearing local session');
+            AppLogger.warning(
+              'AUTH',
+              '401 received but no refresh token exists; clearing local session',
+            );
             await tokens.clear();
             return handler.next(error);
           }
 
           try {
-            AppLogger.repo('AUTH', 'Starting automatic token refresh after 401');
+            AppLogger.repo(
+              'AUTH',
+              'Starting automatic token refresh after 401',
+            );
             await _refreshSession(refresh);
             final access = await tokens.accessToken();
-            if (access == null || access.isEmpty) {
-              AppLogger.error('AUTH', 'Token refresh finished but no access token was stored');
+            if (access == null ||
+                access.isEmpty ||
+                session != tokens.session.value) {
+              AppLogger.error(
+                'AUTH',
+                'Token refresh finished but no access token was stored',
+              );
               return handler.next(error);
             }
 
-            final request = error.requestOptions;
+            request.extra['retriedAfterRefresh'] = true;
+            request.extra['_sessionBeforeRefresh'] = session;
             request.headers['Authorization'] = 'Bearer $access';
             AppLogger.repo(
               'AUTH',
@@ -167,20 +227,27 @@ class ApiClient {
               {'method': request.method, 'url': request.uri.toString()},
             );
             final response = await dio.fetch<dynamic>(request);
-            AppLogger.success('AUTH', 'Original request succeeded after token refresh');
+            AppLogger.success(
+              'AUTH',
+              'Original request succeeded after token refresh',
+            );
             handler.resolve(response);
           } catch (refreshError, stackTrace) {
             AppLogger.error(
               'AUTH',
-              'Automatic token refresh failed; clearing local session',
+              'Automatic token refresh failed',
               error: privateChat ? null : refreshError,
               stackTrace: privateChat ? null : stackTrace,
             );
-            final currentRefresh = await tokens.refreshToken();
-            if (currentRefresh == refresh) {
-              await tokens.clear();
-              if (ApiClient.mapError(refreshError).code == 'SESSION_REPLACED') {
-                onSessionReplaced?.call();
+            final failure = ApiClient.mapError(refreshError);
+            if (failure.statusCode == 401 &&
+                await tokens.clearIfCurrent(refresh) &&
+                tokens.session.value == null) {
+              switch (failure.code) {
+                case 'SESSION_REPLACED':
+                  onSessionReplaced?.call();
+                case 'SESSION_IDLE_TIMEOUT':
+                  onSessionIdleTimeout?.call();
               }
             }
             handler.next(error);
@@ -191,22 +258,29 @@ class ApiClient {
   }
 
   Future<void> _refreshSession(String refreshToken) async {
-    if (_refreshCompleter != null) {
-      AppLogger.repo('AUTH', 'Refresh already in progress; waiting for same refresh operation');
+    if (_refreshInFlight == refreshToken && _refreshCompleter != null) {
+      AppLogger.repo(
+        'AUTH',
+        'Refresh already in progress; waiting for same refresh operation',
+      );
       return _refreshCompleter!.future;
     }
 
     final completer = Completer<void>();
     _refreshCompleter = completer;
+    _refreshInFlight = refreshToken;
 
     try {
-      final plain = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl));
-      AppLogger.api('--> REFRESH TOKEN REQUEST', {'url': '${AppConfig.apiBaseUrl}/auth/refresh'});
-      final response = await plain.post<Map<String, dynamic>>(
+      AppLogger.api('--> REFRESH TOKEN REQUEST', {
+        'url': '${AppConfig.apiBaseUrl}/auth/refresh',
+      });
+      final response = await _refreshDio.post<Map<String, dynamic>>(
         '/auth/refresh',
         data: {'refreshToken': refreshToken, 'deviceId': 'flutter-app'},
       );
-      AppLogger.api('<-- REFRESH TOKEN RESPONSE', {'status': response.statusCode});
+      AppLogger.api('<-- REFRESH TOKEN RESPONSE', {
+        'status': response.statusCode,
+      });
 
       final envelope = response.data;
       final data = envelope?['data'];
@@ -217,10 +291,17 @@ class ApiClient {
         );
       }
 
-      await tokens.save(
+      final rotated = await tokens.rotate(
+        previousRefreshToken: refreshToken,
         accessToken: data['accessToken'].toString(),
         refreshToken: data['refreshToken'].toString(),
       );
+      if (!rotated) {
+        throw const ApiException(
+          code: 'SESSION_ENDED',
+          message: 'Phiên đăng nhập đã hết hạn',
+        );
+      }
       AppLogger.success('AUTH', 'Token refresh succeeded');
       completer.complete();
     } catch (error, stack) {
@@ -233,7 +314,10 @@ class ApiClient {
       completer.completeError(error, stack);
       return completer.future;
     } finally {
-      _refreshCompleter = null;
+      if (identical(_refreshCompleter, completer)) {
+        _refreshCompleter = null;
+        _refreshInFlight = null;
+      }
     }
   }
 
@@ -279,7 +363,8 @@ class ApiClient {
 
       final mapped = ApiException(
         code: 'HTTP_ERROR',
-        message: 'Máy chủ trả về lỗi ${error.response?.statusCode ?? ''}'.trim(),
+        message: 'Máy chủ trả về lỗi ${error.response?.statusCode ?? ''}'
+            .trim(),
         statusCode: error.response?.statusCode,
       );
       AppLogger.error(
@@ -291,7 +376,10 @@ class ApiClient {
       return mapped;
     }
 
-    final mapped = ApiException(code: 'UNKNOWN_ERROR', message: error.toString());
+    final mapped = ApiException(
+      code: 'UNKNOWN_ERROR',
+      message: error.toString(),
+    );
     AppLogger.error('API_MAP', 'Unknown error mapped', error: mapped);
     return mapped;
   }

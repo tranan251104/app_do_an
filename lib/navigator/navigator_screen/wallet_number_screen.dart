@@ -294,7 +294,8 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                   if (profile == null) return const SizedBox.shrink();
                   final hasEmail =
                       (profile['email']?.toString().trim() ?? '').isNotEmpty;
-                  final hasPhone = profile['phoneVerified'] == true;
+                  final hasPhone =
+                      (profile['phone']?.toString().trim() ?? '').isNotEmpty;
                   if (!hasEmail && !hasPhone) return const SizedBox.shrink();
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -305,13 +306,17 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
                           const ListTile(
                             leading: Icon(Icons.mail_outline),
                             title: Text('Email'),
-                            subtitle: Text('Email đã liên kết'),
+                            subtitle: Text('Email đăng ký'),
                           ),
                         if (hasPhone)
-                          const ListTile(
-                            leading: Icon(Icons.verified_outlined),
-                            title: Text('Số điện thoại'),
-                            subtitle: Text('Số điện thoại đã xác minh'),
+                          ListTile(
+                            leading: const Icon(Icons.phone_outlined),
+                            title: const Text('Số điện thoại'),
+                            subtitle: Text(
+                              profile['phoneVerified'] == true
+                                  ? 'Số điện thoại đã xác minh'
+                                  : 'Số điện thoại đăng ký',
+                            ),
                           ),
                       ],
                     ),

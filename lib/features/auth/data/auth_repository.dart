@@ -1,16 +1,19 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+
 import '../../../core/logging/app_logger.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
 import 'email_otp_models.dart';
-import 'firebase_phone_auth_service.dart';
 import 'phone_otp_models.dart';
 
 class AuthRepository {
   final ApiClient api;
   final TokenStorage tokens;
-  final FirebasePhoneAuthService phoneAuth;
 
-  AuthRepository(this.api, this.tokens, this.phoneAuth);
+  AuthRepository(this.api, this.tokens);
 
   Future<EmailOtpChallenge> sendEmailRegistrationOtp({
     required String email,
@@ -203,8 +206,7 @@ class AuthRepository {
           'deviceId': deviceId,
           if (_blankToNull(fullName) case final registrationName?)
             'fullName': registrationName,
-          if (_blankToNull(password) case final registrationPassword?)
-            'password': registrationPassword,
+          if (password != null) 'password': password,
         },
       );
       await _saveTokens(response.data?['data']);
@@ -213,38 +215,6 @@ class AuthRepository {
       AppLogger.error(
         'AUTH',
         'PHONE_OTP verify failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      throw ApiClient.mapError(error);
-    }
-  }
-
-  Future<Map<String, dynamic>> linkPhone({
-    required String firebaseIdToken,
-    required String currentPassword,
-  }) async {
-    AppLogger.repo('AUTH', 'LINK_PHONE start');
-    try {
-      final response = await api.dio.post<Map<String, dynamic>>(
-        '/me/phone/link',
-        data: {
-          'firebaseIdToken': firebaseIdToken,
-          'currentPassword': currentPassword,
-        },
-      );
-      final data = Map<String, dynamic>.from(
-        response.data?['data'] as Map? ?? const <String, dynamic>{},
-      );
-      AppLogger.success('AUTH', 'LINK_PHONE success', {
-        'phone': AppLogger.mask(data['phone']?.toString()),
-        'verified': data['verified'],
-      });
-      return data;
-    } catch (error, stackTrace) {
-      AppLogger.error(
-        'AUTH',
-        'LINK_PHONE failed',
         error: error,
         stackTrace: stackTrace,
       );
@@ -285,8 +255,37 @@ class AuthRepository {
   Future<void> logout() async {
     AppLogger.repo('AUTH', 'LOGOUT start');
     final refresh = await tokens.refreshToken();
+    await _logoutFromServer(refresh);
+    await tokens.clear();
+  }
+
+  Future<void> logoutForInactivity({bool sessionAlreadyCleared = false}) async {
+    AppLogger.repo('AUTH', 'Idle session logout');
+    if (sessionAlreadyCleared) return;
+    final credentials = await tokens.takeSession();
+    if (credentials.refreshToken != null || credentials.accessToken != null) {
+      unawaited(
+        _logoutFromServer(
+          credentials.refreshToken,
+          options: Options(
+            headers: {
+              if (credentials.accessToken case final access?)
+                'Authorization': 'Bearer $access',
+            },
+            extra: const {'useProvidedCredentials': true},
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _logoutFromServer(String? refresh, {Options? options}) async {
     try {
-      await api.dio.post('/auth/logout', data: {'refreshToken': refresh});
+      await api.dio.post(
+        '/auth/logout',
+        data: {'refreshToken': refresh},
+        options: options,
+      );
       AppLogger.success('AUTH', 'Server LOGOUT success');
     } catch (error) {
       AppLogger.warning(
@@ -294,30 +293,42 @@ class AuthRepository {
         'Server LOGOUT failed; continuing with local logout',
         {'error': error.toString()},
       );
-      // Local logout must still succeed if the server cannot be reached.
-    } finally {
-      await tokens.clear();
-      try {
-        await phoneAuth.signOut();
-      } catch (error) {
-        AppLogger.warning('AUTH', 'Firebase sign-out failed', {
-          'error': error.toString(),
-        });
-      }
-      AppLogger.success('AUTH', 'LOGOUT complete locally');
     }
   }
 
-  Future<void> forgotPasswordRequest(String identifier) async {
+  Future<String?> forgotPasswordRequest(
+    String identifier, {
+    String? fcmToken,
+  }) async {
     AppLogger.repo('AUTH', 'FORGOT_PASSWORD request start', {
       'identifier': AppLogger.mask(identifier),
     });
     try {
-      await api.dio.post(
-        '/auth/forgot-password/request',
-        data: {'identifier': identifier},
+      final byPhone = !identifier.contains('@');
+      final response = await api.dio.post<Map<String, dynamic>>(
+        byPhone
+            ? '/auth/phone/forgot-password/request'
+            : '/auth/forgot-password/request',
+        data: byPhone
+            ? {'phoneNumber': identifier, 'fcmToken': fcmToken}
+            : {'identifier': identifier},
       );
-      AppLogger.success('AUTH', 'FORGOT_PASSWORD request success');
+      if (!byPhone) return null;
+      final result = response.data?['data'];
+      if (result is Map) {
+        if (result['delivery'] == 'FCM') return null;
+        final code = result['demoOtp'];
+        if (result['delivery'] == 'DEMO_RESPONSE' &&
+            code is String &&
+            RegExp(r'^\d{6}$').hasMatch(code)) {
+          return code;
+        }
+      }
+      throw const ApiException(
+        code: 'PHONE_RECOVERY_UNAVAILABLE',
+        message:
+            'Không thể gửi mã. Hãy kiểm tra số điện thoại và dùng máy đã đăng nhập tài khoản demo.',
+      );
     } catch (error, stackTrace) {
       AppLogger.error(
         'AUTH',

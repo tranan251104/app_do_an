@@ -1,3 +1,4 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/core/util/idempotency_key.dart';
@@ -152,7 +153,7 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
 
   Future<void> _withdraw() async {
     if (_busy || _selected == null) return;
-    final amount = int.tryParse(_amount.text.trim());
+    final amount = parseVndInput(_amount.text);
     if (amount == null || amount < 10000 || amount > 50000000) {
       _snack('Số tiền rút phải từ 10.000đ đến 50.000.000đ.');
       return;
@@ -210,6 +211,74 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  InputDecoration _fieldDecoration(
+    ThemeData theme,
+    String label,
+    IconData icon,
+  ) {
+    final colors = theme.colorScheme;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(14));
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: colors.primary, size: 22),
+      filled: true,
+      fillColor: colors.surfaceContainerLowest,
+      border: border,
+      enabledBorder: border.copyWith(
+        borderSide: BorderSide(color: colors.outlineVariant),
+      ),
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: colors.primary, width: 2),
+      ),
+    );
+  }
+
+  Widget _bankActions(ThemeData theme, bool manageBanks) {
+    final style = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: .35)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final add = OutlinedButton.icon(
+      style: style,
+      onPressed: _busy ? null : _addBank,
+      icon: const Icon(Icons.add, size: 19),
+      label: const Text('Thêm ngân hàng', textAlign: TextAlign.center),
+    );
+    if (manageBanks) return SizedBox(width: double.infinity, child: add);
+    final manage = OutlinedButton.icon(
+      style: style,
+      onPressed: _busy ? null : _openLinkedBanks,
+      icon: const Icon(Icons.account_balance_outlined, size: 19),
+      label: const Text('Quản lý ngân hàng', textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth <
+            350 * MediaQuery.textScalerOf(context).scale(14) / 14) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [add, const SizedBox(height: 8), manage],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: add),
+              const SizedBox(width: 10),
+              Expanded(child: manage),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -309,18 +378,8 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                                     bank['accountName']?.toString() ?? '',
                                   ),
                                 ),
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _addBank,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Thêm ngân hàng'),
-                            ),
-                            if (!manageBanks)
-                              TextButton(
-                                onPressed: _busy ? null : _openLinkedBanks,
-                                child: const Text(
-                                  'Quản lý tài khoản ngân hàng',
-                                ),
-                              ),
+                            const SizedBox(height: 14),
+                            _bankActions(theme, manageBanks),
                           ],
                         ),
                       ),
@@ -328,36 +387,30 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                   ),
                   if (!manageBanks) ...[
                     const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextField(
-                              controller: _amount,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              decoration: const InputDecoration(
-                                labelText: 'Số tiền rút (VND)',
-                                hintText: '300000',
-                              ),
-                              onChanged: (_) => _pendingIdempotency = null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _note,
-                              maxLength: 300,
-                              decoration: const InputDecoration(
-                                labelText: 'Ghi chú (tùy chọn)',
-                              ),
-                              onChanged: (_) => _pendingIdempotency = null,
-                            ),
-                          ],
-                        ),
+                    TextField(
+                      controller: _amount,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: const [VndInputFormatter()],
+                      decoration: _fieldDecoration(
+                        theme,
+                        'Số tiền rút',
+                        Icons.payments_outlined,
+                      ).copyWith(hintText: '300.000', suffixText: 'VND'),
+                      onChanged: (_) => _pendingIdempotency = null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _note,
+                      maxLength: 300,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: _fieldDecoration(
+                        theme,
+                        'Ghi chú (tùy chọn)',
+                        Icons.edit_note_outlined,
                       ),
+                      onChanged: (_) => _pendingIdempotency = null,
                     ),
                     const SizedBox(height: 14),
                     Container(
@@ -499,20 +552,30 @@ class _LinkBankScreenState extends State<_LinkBankScreen> {
               DropdownButtonFormField<String>(
                 initialValue: _bankBin,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Ngân hàng'),
+                decoration: const InputDecoration(
+                  labelText: 'Ngân hàng',
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: Icon(Icons.account_balance_outlined),
+                ),
                 items: bankCatalog
                     .map(
-                      (b) =>
-                          DropdownMenuItem(value: b.bin, child: Text(b.name)),
+                      (b) => DropdownMenuItem(
+                        value: b.bin,
+                        child: Text(b.name, overflow: TextOverflow.ellipsis),
+                      ),
                     )
                     .toList(),
                 onChanged: (v) => setState(() => _bankBin = v ?? _bankBin),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _number,
                 decoration: const InputDecoration(
                   labelText: 'Số tài khoản ngân hàng',
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: Icon(Icons.credit_card_outlined),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -524,12 +587,15 @@ class _LinkBankScreenState extends State<_LinkBankScreen> {
                     ? null
                     : 'Nhập 6–20 chữ số',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _owner,
                 maxLength: 160,
                 decoration: const InputDecoration(
                   labelText: 'Tên chủ tài khoản',
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: Icon(Icons.person_outline),
                 ),
                 validator: (v) => (v?.trim().isNotEmpty ?? false)
                     ? null

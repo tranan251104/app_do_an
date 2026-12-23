@@ -1,3 +1,5 @@
+import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -61,7 +63,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
     super.initState();
     if (!widget.account.isService) _loadBalance();
     if (widget.presetAmount != null) {
-      _amountController.text = widget.presetAmount.toString();
+      _amountController.text = formatVndInput(widget.presetAmount!);
     }
     _amountController.addListener(_redraw);
   }
@@ -123,16 +125,6 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
         'amount': amount,
       },
     );
-
-    if (widget.account.isService) {
-      AppLogger.warning(
-        'TRANSFER_UI',
-        'Transfer blocked: service payment is not supported here',
-        {'provider': widget.account.provider},
-      );
-      _show('Thanh toán dịch vụ chưa được hỗ trợ ở màn chuyển tiền này.');
-      return;
-    }
 
     if (amount < 10000) {
       AppLogger.warning(
@@ -328,44 +320,11 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.account.isService) {
-      final account = widget.account;
-      final detail = account.detail;
-      final amount = widget.presetAmount;
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Chi tiết dịch vụ'),
-          centerTitle: true,
-        ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                account.name,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
-              WalletTransactionDetails(
-                details: [
-                  ('Nhà cung cấp', account.provider),
-                  if (detail != null && detail.isNotEmpty)
-                    ('Thông tin', detail),
-                  if (amount != null)
-                    ('Số tiền tham khảo', formatWalletAmount(amount)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Dịch vụ này chưa hỗ trợ thanh toán bằng ví. Số dư ví chưa thay đổi.',
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Quay lại'),
-              ),
-            ],
-          ),
-        ),
+      return DemoUtilityCheckoutScreen(
+        service: widget.account.name,
+        provider: widget.account.provider,
+        detail: widget.account.detail,
+        amount: widget.presetAmount ?? 0,
       );
     }
     final theme = Theme.of(context);
@@ -379,11 +338,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
       appBar: AppBar(
         centerTitle: true,
         title: Text(
-          widget.account.isService
-              ? 'Thanh toán'
-              : _isExternalBank
-              ? 'Thông tin chuyển khoản'
-              : 'Thông tin chuyển tiền',
+          _isExternalBank ? 'Thông tin chuyển khoản' : 'Thông tin chuyển tiền',
         ),
       ),
       body: SafeArea(
@@ -413,6 +368,7 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
               controller: _amountController,
               enabled: !_isLoading,
               keyboardType: TextInputType.number,
+              inputFormatters: const [VndInputFormatter()],
               style: theme.textTheme.headlineSmall?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.w800,
@@ -438,7 +394,8 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
                     label: Text(formatWalletAmount(amount)),
                     onSelected: _isLoading
                         ? null
-                        : (_) => _amountController.text = amount.toString(),
+                        : (_) =>
+                              _amountController.text = formatVndInput(amount),
                   ),
               ],
             ),

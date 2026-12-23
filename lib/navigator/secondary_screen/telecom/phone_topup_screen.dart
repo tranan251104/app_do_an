@@ -1,3 +1,4 @@
+import 'package:app_do_an/core/vnd_input.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
   bool get isFormValid {
     final cleanVal = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final entered = int.tryParse(cleanVal) ?? 0;
-    if (entered > widget.walletBalance) return false;
     final phone = _phoneController.text.replaceAll(RegExp(r'[\s.-]'), '');
     return RegExp(r'^(?:0|\+84|84)\d{9}$').hasMatch(phone) && entered > 0;
   }
@@ -92,7 +92,7 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                           });
                           setState(() {
                             _selectedAmount = amount;
-                            _amountController.text = amount.toString();
+                            _amountController.text = formatVndInput(amount);
                           });
                         },
                         selectedColor: colors.primary,
@@ -112,29 +112,12 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                   TextField(
                     controller: _amountController,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
                       hintText: "Nhập số tiền (VNĐ)",
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      errorText:
-                          (_amountController.text.isNotEmpty &&
-                              int.tryParse(
-                                    _amountController.text.replaceAll(
-                                      RegExp(r'[^0-9]'),
-                                      '',
-                                    ),
-                                  ) !=
-                                  null &&
-                              int.parse(
-                                    _amountController.text.replaceAll(
-                                      RegExp(r'[^0-9]'),
-                                      '',
-                                    ),
-                                  ) >
-                                  widget.walletBalance)
-                          ? "❌ Số dư ví không đủ"
-                          : null,
                     ),
                     onChanged: (value) {
                       setState(() {

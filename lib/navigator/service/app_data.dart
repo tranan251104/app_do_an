@@ -177,6 +177,429 @@ class AppData {
     "FPT Play": tvPackagesByProvider["FPT Play"]!,
     "Ticketbox": _buildTicketboxPackages(),
     "VieON": tvPackagesByProvider["VieON"]!,
+    "Shopee": _demoCatalog("SHOPEE", [
+      (
+        "Phụ kiện điện thoại",
+        [
+          ("Ốp lưng", 39000),
+          ("Cáp sạc", 69000),
+          ("Giá đỡ", 55000),
+          ("Tai nghe", 149000),
+        ],
+      ),
+      (
+        "Thời trang",
+        [
+          ("Áo thun", 129000),
+          ("Mũ lưỡi trai", 85000),
+          ("Túi vải", 79000),
+          ("Vớ thể thao", 35000),
+        ],
+      ),
+      (
+        "Nhà cửa",
+        [
+          ("Đèn ngủ", 119000),
+          ("Hộp đựng đồ", 65000),
+          ("Thảm chân", 89000),
+          ("Móc treo", 25000),
+        ],
+      ),
+      (
+        "Làm đẹp",
+        [
+          ("Son dưỡng", 79000),
+          ("Sữa rửa mặt", 135000),
+          ("Kem chống nắng", 199000),
+          ("Mặt nạ", 29000),
+        ],
+      ),
+      (
+        "Văn phòng",
+        [
+          ("Sổ tay", 49000),
+          ("Bút gel", 15000),
+          ("Khay tài liệu", 95000),
+          ("Bàn di chuột", 59000),
+        ],
+      ),
+    ]),
+    "Grab": _demoCatalog("GRAB", [
+      (
+        "GrabBike",
+        [
+          ("Nội thành", 22000),
+          ("Đi học", 28000),
+          ("Đi làm", 35000),
+          ("Liên quận", 49000),
+        ],
+      ),
+      (
+        "GrabCar",
+        [
+          ("Xe 4 chỗ", 85000),
+          ("Xe 7 chỗ", 119000),
+          ("Đón sân bay", 250000),
+          ("Đi ngoại thành", 320000),
+        ],
+      ),
+      (
+        "GrabFood",
+        [
+          ("Cơm trưa", 55000),
+          ("Bữa sáng", 35000),
+          ("Trà sữa", 45000),
+          ("Bữa tối", 79000),
+        ],
+      ),
+      (
+        "GrabExpress",
+        [
+          ("Giao tài liệu", 29000),
+          ("Giao hàng nhỏ", 39000),
+          ("Giao hỏa tốc", 69000),
+          ("Giao trong ngày", 45000),
+        ],
+      ),
+      (
+        "GrabMart",
+        [
+          ("Giỏ rau", 79000),
+          ("Giỏ trái cây", 135000),
+          ("Đồ gia dụng", 159000),
+          ("Đồ ăn nhẹ", 89000),
+        ],
+      ),
+    ]),
+    "Be": _demoCatalog("BE", [
+      (
+        "beBike",
+        [
+          ("Chuyến 2 km", 15000),
+          ("Chuyến 5 km", 29000),
+          ("Chuyến 8 km", 43000),
+          ("Chuyến 12 km", 65000),
+        ],
+      ),
+      (
+        "beCar",
+        [
+          ("Xe 4 chỗ", 75000),
+          ("Xe 7 chỗ", 109000),
+          ("Đi sân bay", 230000),
+          ("Đi tỉnh", 390000),
+        ],
+      ),
+      (
+        "beFood",
+        [
+          ("Bánh mì", 29000),
+          ("Bún chả", 55000),
+          ("Phở bò", 59000),
+          ("Cà phê", 35000),
+        ],
+      ),
+      (
+        "beDelivery",
+        [
+          ("Giao hồ sơ", 25000),
+          ("Giao quà", 45000),
+          ("Giao kiện hàng", 65000),
+          ("Giao nhanh", 85000),
+        ],
+      ),
+      (
+        "Xe theo giờ",
+        [
+          ("Xe 2 giờ", 220000),
+          ("Xe 4 giờ", 400000),
+          ("Xe 6 giờ", 590000),
+          ("Xe 8 giờ", 750000),
+        ],
+      ),
+    ]),
+    "Traveloka": _demoCatalog("TRAVELOKA", [
+      (
+        "Khách sạn một đêm",
+        [
+          ("Hà Nội", 650000),
+          ("Đà Nẵng", 780000),
+          ("Đà Lạt", 590000),
+          ("Nha Trang", 890000),
+        ],
+      ),
+      (
+        "Vé tham quan",
+        [
+          ("Cáp treo", 350000),
+          ("Công viên nước", 240000),
+          ("Thủy cung", 180000),
+          ("Bảo tàng", 60000),
+        ],
+      ),
+      (
+        "Tour trong ngày",
+        [
+          ("Vịnh Hạ Long", 890000),
+          ("Phố cổ Hội An", 450000),
+          ("Ninh Bình", 690000),
+          ("Đảo Phú Quốc", 950000),
+        ],
+      ),
+      (
+        "Đưa đón sân bay",
+        [
+          ("Nội Bài", 280000),
+          ("Tân Sơn Nhất", 190000),
+          ("Cam Ranh", 320000),
+          ("Phú Bài", 230000),
+        ],
+      ),
+      (
+        "Vé xe khách",
+        [
+          ("Hà Nội – Sa Pa", 350000),
+          ("TP.HCM – Vũng Tàu", 210000),
+          ("Huế – Đà Nẵng", 160000),
+          ("Đà Lạt – Nha Trang", 190000),
+        ],
+      ),
+    ]),
+    "Tiki": _demoCatalog("TIKI", [
+      (
+        "Sách",
+        [
+          ("Tiểu thuyết", 95000),
+          ("Sách kỹ năng", 125000),
+          ("Truyện tranh", 35000),
+          ("Sách học tiếng Anh", 165000),
+        ],
+      ),
+      (
+        "Điện tử",
+        [
+          ("Chuột không dây", 179000),
+          ("Bàn phím cơ", 549000),
+          ("Loa Bluetooth", 329000),
+          ("Pin dự phòng", 399000),
+        ],
+      ),
+      (
+        "Gia dụng",
+        [
+          ("Bình giữ nhiệt", 189000),
+          ("Ấm đun nước", 299000),
+          ("Nồi cơm điện", 699000),
+          ("Máy xay sinh tố", 459000),
+        ],
+      ),
+      (
+        "Văn phòng phẩm",
+        [
+          ("Sổ lò xo", 45000),
+          ("Bộ bút màu", 89000),
+          ("Hộp bút", 59000),
+          ("Giấy A4", 85000),
+        ],
+      ),
+      (
+        "Thể thao",
+        [
+          ("Thảm yoga", 199000),
+          ("Dây nhảy", 75000),
+          ("Tạ tay", 149000),
+          ("Bình nước", 99000),
+        ],
+      ),
+    ]),
+    "Netflix": _demoCatalog("NETFLIX", [
+      (
+        "Di động",
+        [
+          ("1 tháng", 70000),
+          ("3 tháng", 210000),
+          ("6 tháng", 420000),
+          ("12 tháng", 840000),
+        ],
+      ),
+      (
+        "Cơ bản",
+        [
+          ("1 tháng", 108000),
+          ("3 tháng", 324000),
+          ("6 tháng", 648000),
+          ("12 tháng", 1296000),
+        ],
+      ),
+      (
+        "Tiêu chuẩn",
+        [
+          ("1 tháng", 220000),
+          ("3 tháng", 660000),
+          ("6 tháng", 1320000),
+          ("12 tháng", 2640000),
+        ],
+      ),
+      (
+        "Cao cấp",
+        [
+          ("1 tháng", 260000),
+          ("3 tháng", 780000),
+          ("6 tháng", 1560000),
+          ("12 tháng", 3120000),
+        ],
+      ),
+      (
+        "Thẻ quà tặng",
+        [
+          ("Mệnh giá 100K", 100000),
+          ("Mệnh giá 200K", 200000),
+          ("Mệnh giá 300K", 300000),
+          ("Mệnh giá 500K", 500000),
+        ],
+      ),
+    ]),
+    "Bệnh viện Vinmec": _demoCatalog("VINMEC", [
+      (
+        "Khám chuyên khoa",
+        [
+          ("Nội tổng quát", 350000),
+          ("Tai mũi họng", 390000),
+          ("Da liễu", 420000),
+          ("Mắt", 350000),
+        ],
+      ),
+      (
+        "Khám sức khỏe",
+        [
+          ("Gói cơ bản", 950000),
+          ("Gói nâng cao", 1950000),
+          ("Gói doanh nghiệp", 850000),
+          ("Gói gia đình", 3200000),
+        ],
+      ),
+      (
+        "Xét nghiệm",
+        [
+          ("Công thức máu", 150000),
+          ("Đường huyết", 80000),
+          ("Mỡ máu", 220000),
+          ("Chức năng gan", 250000),
+        ],
+      ),
+      (
+        "Chẩn đoán hình ảnh",
+        [
+          ("Siêu âm bụng", 390000),
+          ("Siêu âm tim", 550000),
+          ("X-quang", 280000),
+          ("Siêu âm tuyến giáp", 320000),
+        ],
+      ),
+      (
+        "Dịch vụ khác",
+        [
+          ("Khám nhi", 400000),
+          ("Khám răng", 350000),
+          ("Tư vấn dinh dưỡng", 450000),
+          ("Vật lý trị liệu", 300000),
+        ],
+      ),
+    ]),
+    "Vietnam Airlines": _demoCatalog("VNA", [
+      (
+        "Phổ thông một chiều",
+        [
+          ("Hà Nội – TP.HCM", 1590000),
+          ("Hà Nội – Đà Nẵng", 990000),
+          ("TP.HCM – Huế", 1150000),
+          ("TP.HCM – Phú Quốc", 890000),
+        ],
+      ),
+      (
+        "Thương gia một chiều",
+        [
+          ("Hà Nội – TP.HCM", 4590000),
+          ("Hà Nội – Đà Nẵng", 2990000),
+          ("TP.HCM – Huế", 3150000),
+          ("TP.HCM – Phú Quốc", 2590000),
+        ],
+      ),
+      (
+        "Hành lý mua thêm",
+        [
+          ("5 kg", 150000),
+          ("10 kg", 280000),
+          ("15 kg", 390000),
+          ("23 kg", 550000),
+        ],
+      ),
+      (
+        "Chọn chỗ",
+        [
+          ("Chỗ cạnh cửa sổ", 90000),
+          ("Chỗ cạnh lối đi", 80000),
+          ("Chỗ rộng chân", 220000),
+          ("Chỗ hàng đầu", 180000),
+        ],
+      ),
+      (
+        "Dịch vụ sân bay",
+        [
+          ("Phòng chờ", 450000),
+          ("Đưa đón", 300000),
+          ("Làm thủ tục nhanh", 250000),
+          ("Gói ưu tiên", 650000),
+        ],
+      ),
+    ]),
+    "The Coffee House": _demoCatalog("TCH", [
+      (
+        "Cà phê",
+        [
+          ("Đen đá", 29000),
+          ("Sữa đá", 35000),
+          ("Bạc xỉu", 39000),
+          ("Cà phê muối", 45000),
+        ],
+      ),
+      (
+        "Espresso",
+        [
+          ("Americano", 45000),
+          ("Latte", 55000),
+          ("Cappuccino", 55000),
+          ("Mocha", 59000),
+        ],
+      ),
+      (
+        "Trà trái cây",
+        [
+          ("Trà đào cam sả", 55000),
+          ("Trà vải", 49000),
+          ("Trà sen", 49000),
+          ("Trà chanh", 39000),
+        ],
+      ),
+      (
+        "Đá xay",
+        [
+          ("Matcha đá xay", 65000),
+          ("Sô cô la đá xay", 59000),
+          ("Cà phê đá xay", 59000),
+          ("Bánh quy đá xay", 65000),
+        ],
+      ),
+      (
+        "Bánh ngọt",
+        [
+          ("Tiramisu", 45000),
+          ("Bánh sừng bò", 35000),
+          ("Bánh phô mai", 49000),
+          ("Bánh chuối", 29000),
+        ],
+      ),
+    ]),
   };
 
   static const Map<String, String> partnerItemLabels = {
@@ -187,6 +610,15 @@ class AppData {
     "FPT Play": "Chọn gói FPT Play",
     "Ticketbox": "Chọn loại vé sự kiện",
     "VieON": "Chọn gói VieON",
+    "Shopee": "Chọn sản phẩm",
+    "Grab": "Chọn dịch vụ",
+    "Be": "Chọn dịch vụ",
+    "Traveloka": "Chọn dịch vụ du lịch",
+    "Tiki": "Chọn sản phẩm",
+    "Netflix": "Chọn gói xem phim",
+    "Bệnh viện Vinmec": "Chọn dịch vụ",
+    "Vietnam Airlines": "Chọn vé hoặc dịch vụ",
+    "The Coffee House": "Chọn đồ uống hoặc bánh",
   };
 
   static List<PackageModel> get fptPlayPackages =>
@@ -507,6 +939,26 @@ class AppData {
           ),
         )
         .toList(growable: false);
+  }
+
+  static List<PackageModel> _demoCatalog(
+    String prefix,
+    List<(String, List<(String, int)>)> groups,
+  ) {
+    final packages = <PackageModel>[];
+    for (final (category, items) in groups) {
+      for (final (title, price) in items) {
+        packages.add(
+          PackageModel(
+            code: '${prefix}_DEMO_${packages.length + 1}',
+            name: '$category · $title',
+            price: price,
+            description: 'Đơn hàng demo • Giá minh họa',
+          ),
+        );
+      }
+    }
+    return packages;
   }
 
   static List<PackageModel> _buildGarenaPackages() {

@@ -15,8 +15,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class WelcomeScreen extends StatefulWidget {
   final bool fromLogin;
+  final bool sessionTimedOut;
 
-  const WelcomeScreen({super.key, required this.fromLogin});
+  const WelcomeScreen({
+    super.key,
+    required this.fromLogin,
+    this.sessionTimedOut = false,
+  });
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -28,6 +33,33 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   bool _isLoading = false;
   bool _isPhoneMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.sessionTimedOut) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text(
+            'Phiên đăng nhập đã hết hạn do không hoạt động.',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: const Text('Vui lòng đăng nhập lại.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Đã hiểu'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -163,27 +195,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   controller: _passwordController,
                   obscure: true,
                 ),
-                if (!_isPhoneMode)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen(
-                            mode: PasswordFlowMode.forgot,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ForgotPasswordScreen(
+                                isPhoneMode: _isPhoneMode,
+                                initialIdentifier: _identifierController.text
+                                    .trim(),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      child: Text(
-                        'Quên mật khẩu?',
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          decoration: TextDecoration.underline,
-                        ),
+                    child: Text(
+                      'Quên mật khẩu?',
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        decoration: TextDecoration.underline,
                       ),
                     ),
                   ),
+                ),
                 const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleLogin,

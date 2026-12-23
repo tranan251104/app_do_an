@@ -55,19 +55,6 @@ class CatalogRepository {
     }
   }
 
-  Future<List<Map<String, dynamic>>> partners() async {
-    AppLogger.repo('CATALOG', 'LOAD partners start');
-    try {
-      final response = await api.dio.get<Map<String, dynamic>>('/partners');
-      final result = _list(response.data?['data']);
-      AppLogger.success('CATALOG', 'LOAD partners success', {'count': result.length});
-      return result;
-    } catch (error, stackTrace) {
-      AppLogger.error('CATALOG', 'LOAD partners failed', error: error, stackTrace: stackTrace);
-      throw ApiClient.mapError(error);
-    }
-  }
-
   static List<Map<String, dynamic>> _list(dynamic value) =>
       (value as List? ?? const [])
           .map((item) => Map<String, dynamic>.from(item as Map))

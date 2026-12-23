@@ -1,3 +1,4 @@
+import 'package:app_do_an/features/auth/password_policy.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -34,8 +35,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _show('Nhập mật khẩu hiện tại');
       return;
     }
-    if (_newPassController.text.length < 8) {
-      _show('Mật khẩu mới phải có ít nhất 8 ký tự');
+    final error = PasswordPolicy.validate(
+      _newPassController.text,
+      currentPassword: _oldPassController.text,
+    );
+    if (error != null) {
+      _show(error);
       return;
     }
     if (_confirmPassController.text != _newPassController.text) {
@@ -102,7 +107,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               hint: 'Nhập lại mật khẩu mới',
             ),
             const SizedBox(height: 8),
-            const Text('Mật khẩu mới cần ít nhất 8 ký tự.'),
+            const Text(PasswordPolicy.changeHint),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _loading ? null : _changePassword,

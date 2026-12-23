@@ -63,6 +63,7 @@ class TransactionSummary {
       const {
         'INTERNAL_TRANSFER': 'Chuyển / nhận tiền AnPay',
         'LUCKY_MONEY': 'Lì xì cá nhân',
+        'UTILITY_DEMO': 'Thanh toán demo',
         'EXTERNAL_BANK_TRANSFER': 'Chuyển ngân hàng',
         'TOP_UP': 'Nạp tiền',
         'BILL_PAYMENT': 'Thanh toán hóa đơn',

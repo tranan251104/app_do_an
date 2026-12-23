@@ -1,7 +1,6 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
-import 'package:app_do_an/navigator/navigator_screen/link_phone_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -81,19 +80,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     }
   }
 
-  Future<void> _openLinkPhone() async {
-    final linkedPhone = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LinkPhoneScreen(initialPhone: _phoneController.text),
-      ),
-    );
-    if (linkedPhone == null || !mounted) return;
-    _show('Đã liên kết số điện thoại $linkedPhone');
-    setState(() => _loading = true);
-    await _loadProfile();
-  }
-
   Future<void> _saveProfile() async {
     if (_saving) return;
     AppLogger.action('PERSONAL INFO save pressed');
@@ -150,8 +136,9 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                 Text('Thông tin của bạn', style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 16),
                 _field('Họ và tên', _nameController, editable: true),
-                _field('Email', _emailController, editable: false),
-                _phoneField(),
+                if (_emailController.text.trim().isNotEmpty)
+                  _field('Email', _emailController, editable: false),
+                if (_phoneController.text.trim().isNotEmpty) _phoneField(),
                 _field(
                   'Ngày sinh (dd/MM/yyyy)',
                   _dobController,
@@ -229,21 +216,17 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   }
 
   Widget _phoneField() {
-    final hasPhone = _phoneController.text.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         title: const Text('Số điện thoại'),
-        subtitle: Text(hasPhone ? _phoneController.text : 'Chưa liên kết'),
+        subtitle: Text(_phoneController.text),
         trailing: _phoneVerified
             ? const Chip(
                 avatar: Icon(Icons.verified, size: 18, color: Colors.green),
                 label: Text('Đã xác minh'),
               )
-            : TextButton(
-                onPressed: _loading ? null : _openLinkPhone,
-                child: Text(hasPhone ? 'Xác minh' : 'Liên kết'),
-              ),
+            : null,
       ),
     );
   }

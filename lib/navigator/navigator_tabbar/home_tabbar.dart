@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'dart:math' as math;
 
 import 'package:app_do_an/core/app_services.dart';
@@ -25,15 +26,16 @@ import 'package:app_do_an/navigator/secondary_screen/transfermoney_screen.dart';
 import 'package:app_do_an/navigator/secondary_screen/withdrawal_screen.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/service/app_data.dart';
-import 'package:app_do_an/navigator/service/partner_link_service.dart';
 
 class HomeTabbar extends StatefulWidget {
+  final bool isActive;
   final bool refreshHeaderOnStart;
   final String? initialAction;
   final String? navigationToken;
 
   const HomeTabbar({
     super.key,
+    this.isActive = true,
     this.refreshHeaderOnStart = true,
     this.initialAction,
     this.navigationToken,
@@ -333,6 +335,9 @@ class _HomeTabbarState extends State<HomeTabbar> {
   @override
   void didUpdateWidget(covariant HomeTabbar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _refreshHomeHeader();
+    }
     final actionChanged = oldWidget.initialAction != widget.initialAction;
     final tokenChanged = oldWidget.navigationToken != widget.navigationToken;
     if (widget.initialAction != null && (actionChanged || tokenChanged)) {
@@ -443,160 +448,160 @@ class _HomeTabbarState extends State<HomeTabbar> {
         child: const Icon(Icons.auto_awesome),
       ),
       appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        toolbarHeight: 0,
+        automaticallyImplyLeading: false,
+        backgroundColor: colors.primary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            Icon(Icons.account_balance_wallet_outlined, color: colors.primary),
-            const SizedBox(width: 8),
-            Text(
-              'AnPay',
-              style: TextStyle(
-                color: colors.primary,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: "Trung tâm thông báo",
-            onPressed: () async {
-              AppLogger.action('HOME: notifications button pressed');
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const NotificationCenterScreen(),
-                ),
-              );
-              _loadUnreadCount();
-            },
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(Icons.notifications_outlined, color: colors.onSurface),
-                if (_unreadNotificationCount > 0)
-                  Positioned(
-                    right: -7,
-                    top: -7,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 17,
-                        minHeight: 17,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: theme.scaffoldBackgroundColor,
-                          width: 1.5,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _unreadNotificationCount > 99
-                            ? '99+'
-                            : _unreadNotificationCount.toString(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 76),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: WalletBalanceCard(
-                balance: _balanceLoaded ? _walletBalance : null,
-                walletCode: _walletCode,
-                hideBalance: _isHidden,
-                onToggleBalance: () => setState(() => _isHidden = !_isHidden),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ColoredBox(
+              color: colors.primary,
+              child: Column(
                 children: [
-                  _quickButton(
-                    context,
-                    Icons.add_card_outlined,
-                    'Nạp tiền',
-                    () => _openWalletScreen(const RechargeScreen()),
-                  ),
-                  const SizedBox(width: 8),
-                  _quickButton(
-                    context,
-                    Icons.arrow_outward,
-                    'Chuyển tiền',
-                    () => _openWalletScreen(const TransferMoneyScreen()),
-                  ),
-                  const SizedBox(width: 8),
-                  _quickButton(
-                    context,
-                    Icons.south_outlined,
-                    'Rút tiền',
-                    () => _openWalletScreen(const WithdrawalScreen()),
-                  ),
-                ],
-              ),
-            ),
-            ServiceSearch(entries: _searchEntries()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Row(
-                children: [
-                  _quickButton(
-                    context,
-                    Icons.qr_code_rounded,
-                    'QR của tôi',
-                    () => _openWalletScreen(const QrMainScreen()),
-                  ),
-                  const SizedBox(width: 8),
-                  _quickButton(
-                    context,
-                    Icons.local_activity_outlined,
-                    'Ưu đãi',
-                    () => _openWalletScreen(
-                      const TopUpTabbar(showBackButton: true),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 12, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: ServiceSearch(entries: _searchEntries()),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: "Trung tâm thông báo",
+                          onPressed: () async {
+                            AppLogger.action(
+                              'HOME: notifications button pressed',
+                            );
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const NotificationCenterScreen(),
+                              ),
+                            );
+                            _loadUnreadCount();
+                          },
+                          icon: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                Icons.notifications_outlined,
+                                color: colors.onPrimary,
+                              ),
+                              if (_unreadNotificationCount > 0)
+                                Positioned(
+                                  right: -7,
+                                  top: -7,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 17,
+                                      minHeight: 17,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: colors.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      _unreadNotificationCount > 99
+                                          ? '99+'
+                                          : _unreadNotificationCount.toString(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  WalletBalanceCard(
+                    balance: _balanceLoaded ? _walletBalance : null,
+                    walletCode: _walletCode,
+                    hideBalance: _isHidden,
+                    onToggleBalance: () =>
+                        setState(() => _isHidden = !_isHidden),
+                  ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Card(
-                margin: EdgeInsets.zero,
-                color: colors.primaryContainer,
-                elevation: 0,
-                child: ListTile(
-                  leading: Icon(
-                    Icons.insights,
-                    color: colors.onPrimaryContainer,
-                  ),
-                  title: const Text('Chi tiêu tháng này'),
-                  subtitle: const Text('Xem thống kê thu – chi'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      _openWalletScreen(const TransactionStatisticsScreen()),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.primary,
+                    colors.primary,
+                    theme.scaffoldBackgroundColor,
+                    theme.scaffoldBackgroundColor,
+                  ],
+                  stops: const [0, .5, .5, 1],
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Material(
+                color: colors.surfaceContainerLowest,
+                elevation: 3,
+                shadowColor: Colors.black26,
+                borderRadius: BorderRadius.circular(18),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _quickButton(
+                      context,
+                      Icons.arrow_outward,
+                      'Chuyển tiền',
+                      () => _openWalletScreen(const TransferMoneyScreen()),
+                    ),
+                    _quickButton(
+                      context,
+                      Icons.add_card_outlined,
+                      'Nạp tiền',
+                      () => _openWalletScreen(const RechargeScreen()),
+                    ),
+                    _quickButton(
+                      context,
+                      Icons.south_outlined,
+                      'Rút tiền',
+                      () => _openWalletScreen(const WithdrawalScreen()),
+                    ),
+                    _quickButton(
+                      context,
+                      Icons.qr_code_rounded,
+                      'QR',
+                      () => _openWalletScreen(const QrMainScreen()),
+                    ),
+                    _quickButton(
+                      context,
+                      Icons.local_activity_outlined,
+                      'Ưu đãi',
+                      () => _openWalletScreen(
+                        const TopUpTabbar(showBackButton: true),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            // 🔹 TabBar + Grid menu
+            const SizedBox(height: 8),
             DefaultTabController(
               length: 2,
               child: Column(
@@ -622,6 +627,26 @@ class _HomeTabbarState extends State<HomeTabbar> {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: colors.primaryContainer,
+                elevation: 0,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.insights,
+                    color: colors.onPrimaryContainer,
+                  ),
+                  title: const Text('Chi tiêu tháng này'),
+                  subtitle: const Text('Xem thống kê thu – chi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      _openWalletScreen(const TransactionStatisticsScreen()),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -643,24 +668,31 @@ class _HomeTabbarState extends State<HomeTabbar> {
   ) {
     final colors = Theme.of(context).colorScheme;
     return Expanded(
-      child: OutlinedButton(
+      child: TextButton(
         onPressed: () {
           AppLogger.action('HOME quick action pressed', {'label': label});
           onTap();
         },
-        style: OutlinedButton.styleFrom(
-          backgroundColor: colors.surfaceContainerLowest,
-          side: BorderSide(color: colors.outlineVariant),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
+        style: TextButton.styleFrom(
+          foregroundColor: colors.primary,
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 13),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 22),
+            Icon(icon, size: 26),
             const SizedBox(height: 6),
-            Text(label, textAlign: TextAlign.center),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),
@@ -764,7 +796,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
             title: "Thanh toán $label",
             providers: [label],
             packagesByProvider: {label: partnerPackages},
-            providerLabel: "Đối tác",
+            showProviderPicker: false,
             packageLabel:
                 AppData.partnerItemLabels[label] ?? "Chọn gói hoặc dịch vụ",
             searchHint: "Tìm trong danh mục $label",
@@ -775,24 +807,6 @@ class _HomeTabbarState extends State<HomeTabbar> {
         ),
       );
       if (mounted) _loadBalance();
-      return;
-    }
-
-    final partnerUrl = PartnerLinkService.urlFor(label);
-    if (partnerUrl != null) {
-      AppLogger.repo('HOME_UI', 'Opening partner link', {'partner': label});
-      final opened = await PartnerLinkService.open(label);
-      AppLogger.repo('HOME_UI', 'Partner link result', {
-        'partner': label,
-        'opened': opened,
-      });
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Không thể mở trang $label. Vui lòng thử lại."),
-          ),
-        );
-      }
       return;
     }
 
@@ -922,7 +936,6 @@ class _HomeTabbarState extends State<HomeTabbar> {
             final visibleItems = items.where(
               (item) => (item['label'] as String).toLowerCase().contains(query),
             );
-            final colors = Theme.of(context).colorScheme;
             return Scaffold(
               appBar: AppBar(
                 title: Text(partnersOnly ? 'Tất cả đối tác' : 'Tất cả dịch vụ'),
@@ -932,22 +945,13 @@ class _HomeTabbarState extends State<HomeTabbar> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: TextField(
-                      textInputAction: TextInputAction.search,
+                    child: AnPaySearchField(
                       onChanged: (value) => setCatalogState(
                         () => query = value.trim().toLowerCase(),
                       ),
-                      decoration: InputDecoration(
-                        hintText: partnersOnly
-                            ? 'Tìm kiếm đối tác'
-                            : 'Tìm kiếm dịch vụ',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: colors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
+                      hintText: partnersOnly
+                          ? 'Tìm kiếm đối tác'
+                          : 'Tìm kiếm dịch vụ',
                     ),
                   ),
                   Expanded(
