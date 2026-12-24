@@ -9,10 +9,10 @@ import 'package:app_do_an/features/smart_otp/data/smart_otp_activation_push.dart
 import 'package:app_do_an/navigator/router/router.dart';
 import 'package:app_do_an/navigator/service/notification_navigation_service.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'firebase_options.dart';
@@ -38,8 +38,6 @@ Future<void> main() async {
     return false;
   };
   AppLogger.app('BOOT Flutter binding initialized');
-  await EasyLocalization.ensureInitialized();
-  AppLogger.success('APP', 'EasyLocalization initialized');
 
   // Initialize Firebase for FCM notifications.
   // Account sessions and money state are owned by the AnPay backend.
@@ -103,16 +101,7 @@ Future<void> main() async {
   };
 
   AppLogger.app('runApp called');
-  runApp(
-    EasyLocalization(
-      supportedLocales: const [Locale('vi')],
-      path: 'assets/langs',
-      fallbackLocale: const Locale('vi'),
-      startLocale: const Locale('vi'),
-      saveLocale: true,
-      child: MyApp(router: appRouter),
-    ),
-  );
+  runApp(MyApp(router: appRouter));
 }
 
 class MyApp extends StatefulWidget {
@@ -278,11 +267,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    const anPayPurple = Color(0xFF5734B5);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi')],
-      localizationsDelegates: context.localizationDelegates,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: widget.router,
       builder: (context, child) => ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
@@ -306,11 +296,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5734B5),
-          primary: const Color(0xFF5734B5),
+          seedColor: anPayPurple,
+          primary: anPayPurple,
         ),
         fontFamily: 'Inter',
         scaffoldBackgroundColor: const Color(0xFFF7F5FB),
+        appBarTheme: const AppBarThemeData(
+          backgroundColor: anPayPurple,
+          foregroundColor: Colors.white,
+          centerTitle: true,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+        ),
         inputDecorationTheme: const InputDecorationThemeData(
           filled: true,
           fillColor: Colors.white,

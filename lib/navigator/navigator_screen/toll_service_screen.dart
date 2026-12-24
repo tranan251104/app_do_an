@@ -27,11 +27,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7FA),
-      appBar: AppBar(
-        title: const Text('Thu phí không dừng'),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Thu phí không dừng')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
@@ -704,11 +700,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F7FA),
-        appBar: AppBar(
-          title: const Text('Nạp tiền ETC'),
-          backgroundColor: Colors.purple,
-          foregroundColor: Colors.white,
-        ),
+        appBar: AppBar(title: const Text('Nạp tiền ETC')),
         body: Column(
           children: [
             if (_step < 4) _buildStepHeader(),

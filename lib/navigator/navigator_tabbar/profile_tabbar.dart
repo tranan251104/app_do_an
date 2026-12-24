@@ -5,6 +5,7 @@ import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_screen/change_password_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/personal_info_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/welcome_screen.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/core/storage/session_preferences.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
@@ -39,10 +40,7 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cá nhân'),
-        automaticallyImplyLeading: false,
-      ),
+      appBar: anPayAppBar(context, title: 'Cá nhân'),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _profile,
         builder: (context, snapshot) {

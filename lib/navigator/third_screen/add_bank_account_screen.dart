@@ -1,4 +1,4 @@
-import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
+import 'package:app_do_an/navigator/navigator_widget/bank_picker.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/model/bank_catalog.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
@@ -56,107 +56,8 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
 
   Future<void> _chooseBank() async {
     AppLogger.action('EXTERNAL_TRANSFER choose bank pressed');
-    final searchController = TextEditingController();
-    String query = '';
-
-    final result = await showModalBottomSheet<BankOption>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final filtered = bankCatalog.where((b) => b.matches(query)).toList();
-          final suggested = [
-            for (final code in const ['VCB', 'TCB', 'MB', 'BIDV'])
-              if (bankCatalog.any((bank) => bank.code == code))
-                bankCatalog.firstWhere((bank) => bank.code == code),
-          ];
-          return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.78,
-              child: Column(
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Chọn ngân hàng nhận',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: AnPaySearchField(
-                      controller: searchController,
-                      onChanged: (value) => setSheetState(() => query = value),
-                      hintText: 'Tìm theo tên hoặc mã ngân hàng',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (query.trim().isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final bank in suggested)
-                              ActionChip(
-                                avatar: Icon(
-                                  Icons.account_balance_outlined,
-                                  size: 16,
-                                ),
-                                label: Text(bank.name),
-                                onPressed: () =>
-                                    Navigator.pop(sheetContext, bank),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? const Center(child: Text('Không tìm thấy ngân hàng'))
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final bank = filtered[index];
-                              return ListTile(
-                                leading: _BankLogo(bank: bank, size: 44),
-                                title: Text(
-                                  bank.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${bank.code} · BIN ${bank.bin}',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => Navigator.pop(sheetContext, bank),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    searchController.dispose();
-
-    if (result != null) {
+    final result = await showBankPicker(context, title: 'Chọn ngân hàng nhận');
+    if (mounted && result != null) {
       AppLogger.action('EXTERNAL_TRANSFER bank selected', {
         'bank': result.name,
         'bankBin': result.bin,
@@ -233,10 +134,7 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
                             ? const Icon(Icons.account_balance_outlined)
                             : Padding(
                                 padding: const EdgeInsets.all(10),
-                                child: _BankLogo(
-                                  bank: _selectedBank!,
-                                  size: 28,
-                                ),
+                                child: BankLogo(bank: _selectedBank!, size: 28),
                               ),
                         suffixIcon: const Icon(Icons.keyboard_arrow_down),
                       ),
@@ -313,37 +211,6 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BankLogo extends StatelessWidget {
-  final BankOption bank;
-  final double size;
-
-  const _BankLogo({required this.bank, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Image.network(
-        bank.logoUrl,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => Center(
-          child: Text(
-            bank.code,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-          ),
-        ),
       ),
     );
   }

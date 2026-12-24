@@ -2,6 +2,7 @@ import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/qr/qr_scan_screen.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -101,11 +102,10 @@ class QrMainScreenState extends State<QrMainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_currentIndex == 0 ? 'QR nhận tiền' : 'Quét mã QR'),
-        elevation: 0,
-        centerTitle: true,
-        automaticallyImplyLeading: !widget.isTab,
+      appBar: anPayAppBar(
+        context,
+        title: _currentIndex == 0 ? 'QR nhận tiền' : 'Quét mã QR',
+        showBackButton: !widget.isTab,
       ),
       body: Column(
         children: [

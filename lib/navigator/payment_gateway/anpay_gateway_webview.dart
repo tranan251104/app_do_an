@@ -139,9 +139,6 @@ class _AnPayGatewayWebViewState extends State<AnPayGatewayWebView> {
     return Scaffold(
         appBar: AppBar(
           title: const Text('ANPAY Payment Gateway'),
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          elevation: 1,
           leading: IconButton(
             tooltip: 'Đóng',
             icon: const Icon(Icons.close),

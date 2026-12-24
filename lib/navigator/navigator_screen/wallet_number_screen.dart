@@ -3,10 +3,14 @@ import 'dart:math';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+
+enum _WalletAction { claim, random, completed }
 
 class WalletNumberScreen extends StatefulWidget {
   final bool finishToLogin;
@@ -19,9 +23,8 @@ class WalletNumberScreen extends StatefulWidget {
 
 class _WalletNumberScreenState extends State<WalletNumberScreen> {
   final _controller = TextEditingController();
-  late final _profile = AppServices.user.me();
   bool _checking = false;
-  bool _submitting = false;
+  _WalletAction? _submitting;
   bool? _available;
   String? _checkedCode;
   String? _message;
@@ -159,7 +162,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
     AppLogger.action('WALLET_NUMBER claim pressed', {
       'candidate': 'ANP***${digits.substring(6)}',
     });
-    setState(() => _submitting = true);
+    setState(() => _submitting = _WalletAction.claim);
     try {
       final wallet = await AppServices.wallet.claimAccountNumber(digits);
       if (!mounted) return;
@@ -172,13 +175,13 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       });
       if (e.code == 'WALLET_NUMBER_TAKEN') _hideUnavailableSuggestion(digits);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _submitting = null);
     }
   }
 
   Future<void> _random() async {
     AppLogger.action('WALLET_NUMBER random pressed');
-    setState(() => _submitting = true);
+    setState(() => _submitting = _WalletAction.random);
     try {
       final wallet = await AppServices.wallet.assignRandomAccountNumber();
       if (!mounted) return;
@@ -186,11 +189,12 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
     } on ApiException catch (e) {
       _show(e.message);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _submitting = null);
     }
   }
 
   Future<void> _finish(String walletCode) async {
+    setState(() => _submitting = _WalletAction.completed);
     AppLogger.success('WALLET_NUMBER_UI', 'Account number setup completed', {
       'walletCode': walletCode.length >= 6
           ? '${walletCode.substring(0, 3)}***${walletCode.substring(walletCode.length - 3)}'
@@ -201,6 +205,8 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        constraints: const BoxConstraints(maxWidth: 400),
+        scrollable: true,
         icon: const Icon(Icons.check_circle, color: Colors.green, size: 54),
         title: const Text('Tạo số tài khoản thành công'),
         content: Column(
@@ -224,10 +230,14 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
             ),
           ],
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('TIẾP TỤC'),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Tiếp tục'),
+            ),
           ),
         ],
       ),
@@ -266,272 +276,184 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = _checking || _submitting;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Thiết lập ví'),
-        automaticallyImplyLeading: false,
+    final busy = _checking || _submitting != null;
+    final theme = Theme.of(context);
+    final actionStyle = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      textStyle: theme.textTheme.titleSmall?.copyWith(
+        fontWeight: FontWeight.w700,
       ),
+    );
+    final progress = SizedBox.square(
+      dimension: 20,
+      child: CircularProgressIndicator(
+        color: theme.colorScheme.onSurfaceVariant,
+        strokeWidth: 2,
+      ),
+    );
+    return Scaffold(
+      appBar: anPayAppBar(context, title: 'Thiết lập ví'),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Thiết lập ví AnPay',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text('Tạo mã ví ANP cá nhân để nhận và chuyển tiền.'),
-              const SizedBox(height: 14),
-              FutureBuilder<Map<String, dynamic>>(
-                future: _profile,
-                builder: (context, snapshot) {
-                  final profile = snapshot.data;
-                  if (profile == null) return const SizedBox.shrink();
-                  final hasEmail =
-                      (profile['email']?.toString().trim() ?? '').isNotEmpty;
-                  final hasPhone =
-                      (profile['phone']?.toString().trim() ?? '').isNotEmpty;
-                  if (!hasEmail && !hasPhone) return const SizedBox.shrink();
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    elevation: 0,
-                    child: Column(
-                      children: [
-                        if (hasEmail)
-                          const ListTile(
-                            leading: Icon(Icons.mail_outline),
-                            title: Text('Email'),
-                            subtitle: Text('Email đăng ký'),
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  const AuthHeader(
+                    title: 'Tạo mã ví AnPay',
+                    description: 'Dùng mã ví cá nhân để nhận và chuyển tiền.',
+                  ),
+                  const SizedBox(height: 26),
+                  const Text(
+                    'Chọn số đẹp',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Nhập 9 chữ số bạn muốn. Hệ thống sẽ kiểm tra chống trùng trước khi đăng ký.',
+                    style: TextStyle(color: Colors.black54, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _controller,
+                    enabled: !busy,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(9),
+                    ],
+                    onChanged: (_) {
+                      if (_available != null || _message != null) {
+                        setState(() {
+                          _available = null;
+                          _checkedCode = null;
+                          _message = null;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      prefixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: busy ? null : _check,
+                            tooltip: 'Kiểm tra mã ví',
+                            icon: _checking
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.search),
                           ),
-                        if (hasPhone)
-                          ListTile(
-                            leading: const Icon(Icons.phone_outlined),
-                            title: const Text('Số điện thoại'),
-                            subtitle: Text(
-                              profile['phoneVerified'] == true
-                                  ? 'Số điện thoại đã xác minh'
-                                  : 'Số điện thoại đăng ký',
+                          Text(
+                            'ANP',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              Card(
-                margin: EdgeInsets.zero,
-                color: Theme.of(context).colorScheme.surface,
-                child: const ListTile(
-                  leading: Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: Color(0xFF5734B5),
-                  ),
-                  title: Text('Ví điện tử'),
-                  subtitle: Text(
-                    'Tạo mã ví ANP của bạn để nhận và chuyển tiền nội bộ.',
-                  ),
-                ),
-              ),
-              const SizedBox(height: 26),
-              const Text(
-                'Chọn số đẹp',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Nhập 9 chữ số bạn muốn. Hệ thống sẽ kiểm tra chống trùng trước khi đăng ký.',
-                style: TextStyle(color: Colors.black54, height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _controller,
-                enabled: !busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(9),
-                ],
-                onChanged: (_) {
-                  if (_available != null || _message != null) {
-                    setState(() {
-                      _available = null;
-                      _checkedCode = null;
-                      _message = null;
-                    });
-                  }
-                },
-                decoration: InputDecoration(
-                  prefixText: 'ANP  ',
-                  prefixStyle: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: Colors.deepPurple,
-                  ),
-                  hintText: '686868686',
-                  counterText: '',
-                  filled: true,
-                  fillColor: Colors.grey.shade50,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  suffixIcon: _checking
-                      ? const Padding(
-                          padding: EdgeInsets.all(13),
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : IconButton(
-                          onPressed: busy ? null : _check,
-                          tooltip: 'Kiểm tra',
-                          icon: const Icon(Icons.search),
-                        ),
-                ),
-              ),
-              if (_message != null) ...[
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      _available == true
-                          ? Icons.check_circle
-                          : _available == false
-                          ? Icons.cancel
-                          : Icons.info_outline,
-                      color: _available == true
-                          ? Colors.green
-                          : _available == false
-                          ? Colors.red
-                          : Colors.orange,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_message!)),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (_suggestions.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text('Số gợi ý còn trống'),
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _suggestions
-                    .map(
-                      (digits) => ActionChip(
-                        label: Text('ANP$digits'),
-                        onPressed: busy
-                            ? null
-                            : () => _selectSuggestion(digits),
+                          const SizedBox(width: 6),
+                        ],
                       ),
-                    )
-                    .toList(),
-              ),
-              if (_loadingSuggestions)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Đang kiểm tra số gợi ý…'),
-                )
-              else if (_suggestionsFailed ||
-                  _suggestions.length < _preferredNumbers.length)
-                TextButton(
-                  onPressed: busy ? null : _loadSuggestions,
-                  child: Text(
-                    _suggestions.isEmpty ? 'Tải số gợi ý' : 'Tìm thêm số gợi ý',
-                  ),
-                ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: busy ? null : _claim,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: Colors.deepPurple,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      hintText: '686868686',
+                      counterText: '',
+                      filled: true,
+                      fillColor: Colors.grey.shade50,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                   ),
-                  child: _submitting
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'ĐĂNG KÝ SỐ NÀY',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              Row(
-                children: [
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'HOẶC',
-                      style: TextStyle(color: Colors.black45, fontSize: 12),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1EBFC),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
+                  if (_message != null) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.casino_outlined, color: Color(0xFF5734B5)),
-                        SizedBox(width: 10),
-                        Text(
-                          'Nhận số ngẫu nhiên',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        Icon(
+                          _available == true
+                              ? Icons.check_circle
+                              : _available == false
+                              ? Icons.cancel
+                              : Icons.info_outline,
+                          color: _available == true
+                              ? Colors.green
+                              : _available == false
+                              ? Colors.red
+                              : Colors.orange,
+                          size: 20,
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_message!)),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Nếu không cần số đẹp, Backend sẽ tự sinh một mã ANP gồm 9 chữ số và bảo đảm không cấp trùng.',
-                      style: TextStyle(color: Colors.black54, height: 1.4),
+                  ],
+                  const SizedBox(height: 16),
+                  if (_suggestions.isNotEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text('Số gợi ý còn trống'),
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: busy ? null : _random,
-                        child: const Text('NHẬN SỐ NGẪU NHIÊN'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _suggestions
+                        .map(
+                          (digits) => ActionChip(
+                            label: Text('ANP$digits'),
+                            onPressed: busy
+                                ? null
+                                : () => _selectSuggestion(digits),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  if (_loadingSuggestions)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text('Đang kiểm tra số gợi ý…'),
+                    )
+                  else if (_suggestionsFailed ||
+                      _suggestions.length < _preferredNumbers.length)
+                    TextButton(
+                      onPressed: busy ? null : _loadSuggestions,
+                      child: Text(
+                        _suggestions.isEmpty
+                            ? 'Tải số gợi ý'
+                            : 'Tìm thêm số gợi ý',
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton(
+                    style: actionStyle,
+                    onPressed: busy ? null : _claim,
+                    child: _submitting == _WalletAction.claim
+                        ? progress
+                        : const Text('Đăng ký số này'),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: actionStyle,
+                    onPressed: busy ? null : _random,
+                    child: _submitting == _WalletAction.random
+                        ? progress
+                        : const Text('Nhận số ngẫu nhiên'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

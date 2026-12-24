@@ -193,16 +193,20 @@ class _EmailRegistrationOtpScreenState
     final challenge = _challenge;
     final displayEmail = challenge?.maskedEmail ?? widget.email;
     return PopScope(
-      canPop: !_verifying,
+      canPop: false,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Xác minh email'), centerTitle: true),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('Xác minh email'),
+          centerTitle: true,
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const AuthHeader(showBrand: false, title: 'Kiểm tra hộp thư'),
+                const AuthHeader(title: 'Kiểm tra hộp thư'),
                 const SizedBox(height: 16),
                 Text(
                   challenge == null
@@ -270,6 +274,8 @@ class _EmailRegistrationOtpScreenState
                   PinCodeTextField(
                     key: ValueKey(challenge.challengeId),
                     appContext: context,
+                    backgroundColor: Colors.transparent,
+                    cursorColor: Theme.of(context).colorScheme.primary,
                     length: 6,
                     autoFocus: true,
                     keyboardType: TextInputType.number,

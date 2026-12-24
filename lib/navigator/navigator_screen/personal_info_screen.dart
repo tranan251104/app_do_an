@@ -1,6 +1,7 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -126,107 +127,217 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final details = [
+      _field('Họ và tên', Icons.person_outline, _nameController),
+      if (_emailController.text.trim().isNotEmpty)
+        _field('Email', Icons.mail_outline, _emailController, locked: true),
+      if (_phoneController.text.trim().isNotEmpty)
+        _field(
+          'Số điện thoại',
+          Icons.phone_outlined,
+          _phoneController,
+          locked: true,
+          verified: _phoneVerified,
+        ),
+      _field(
+        'Ngày sinh',
+        Icons.calendar_today_outlined,
+        _dobController,
+        hint: 'dd/MM/yyyy',
+      ),
+      _field('Giới tính', Icons.wc_outlined, _genderController),
+      _field(
+        'Địa chỉ',
+        Icons.location_on_outlined,
+        _addressController,
+        multiline: true,
+      ),
+    ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Hồ sơ cá nhân'), centerTitle: true),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('Thông tin của bạn', style: theme.textTheme.headlineSmall),
-                const SizedBox(height: 16),
-                _field('Họ và tên', _nameController, editable: true),
-                if (_emailController.text.trim().isNotEmpty)
-                  _field('Email', _emailController, editable: false),
-                if (_phoneController.text.trim().isNotEmpty) _phoneField(),
-                _field(
-                  'Ngày sinh (dd/MM/yyyy)',
-                  _dobController,
-                  editable: true,
-                ),
-                _field('Giới tính', _genderController, editable: true),
-                _field('Địa chỉ', _addressController, editable: true),
-                FutureBuilder<String?>(
-                  future: _walletCode,
-                  builder: (context, snapshot) {
-                    final code = snapshot.data;
-                    if (code == null || code.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return Card(
-                      margin: EdgeInsets.zero,
-                      elevation: 0,
-                      color: theme.colorScheme.primaryContainer,
-                      child: ListTile(
-                        title: const Text('Mã ví AnPay'),
-                        subtitle: SelectableText(code),
-                        trailing: IconButton(
-                          tooltip: 'Sao chép mã ví',
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(text: code));
-                            if (mounted) _show('Đã sao chép mã ví');
-                          },
-                          icon: const Icon(Icons.copy_outlined),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Chỉnh sửa hồ sơ' : 'Hồ sơ cá nhân'),
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [
+                        _walletCard(theme),
+                        Card(
+                          margin: EdgeInsets.zero,
+                          elevation: 0,
+                          color: colors.surfaceContainerLowest,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Column(
+                            children: [
+                              for (final (index, detail)
+                                  in details.indexed) ...[
+                                if (index > 0)
+                                  Divider(
+                                    height: 1,
+                                    indent: 52,
+                                    endIndent: 16,
+                                    color: colors.surfaceContainerHigh,
+                                  ),
+                                detail,
+                              ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving
-                      ? null
-                      : (_isEditing
-                            ? _saveProfile
-                            : () => setState(() => _isEditing = true)),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-                  child: Text(
-                    _saving
-                        ? 'Đang lưu…'
-                        : _isEditing
-                        ? 'Lưu thay đổi'
-                        : 'Chỉnh sửa thông tin',
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: FilledButton(
+                      style: authButtonStyle,
+                      onPressed: _saving
+                          ? null
+                          : _isEditing
+                          ? _saveProfile
+                          : () => setState(() => _isEditing = true),
+                      child: Text(
+                        _saving
+                            ? 'Đang lưu…'
+                            : _isEditing
+                            ? 'Lưu thay đổi'
+                            : 'Chỉnh sửa thông tin',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _walletCard(ThemeData theme) {
+    final colors = theme.colorScheme;
+    return FutureBuilder<String?>(
+      future: _walletCode,
+      builder: (context, snapshot) {
+        final code = snapshot.data;
+        if (code == null || code.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          elevation: 0,
+          color: colors.primaryContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            leading: CircleAvatar(
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              child: const Icon(Icons.account_balance_wallet_outlined),
             ),
+            title: Text(
+              'Mã ví AnPay',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            subtitle: SelectableText(
+              code,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colors.onPrimaryContainer,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            trailing: IconButton(
+              tooltip: 'Sao chép mã ví',
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                if (mounted) _show('Đã sao chép mã ví');
+              },
+              icon: Icon(Icons.copy_outlined, color: colors.primary, size: 21),
+            ),
+          ),
+        );
+      },
     );
   }
 
   Widget _field(
     String label,
+    IconData icon,
     TextEditingController controller, {
-    required bool editable,
+    bool locked = false,
+    bool verified = false,
+    bool multiline = false,
+    String? hint,
   }) {
-    final canEdit = _isEditing && editable;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final editing = _isEditing && !locked;
+    final value = controller.text.trim();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        readOnly: !canEdit || _saving,
-        controller: controller,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: 'Chưa cập nhật',
-          filled: true,
-          fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-    );
-  }
-
-  Widget _phoneField() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        title: const Text('Số điện thoại'),
-        subtitle: Text(_phoneController.text),
-        trailing: _phoneVerified
-            ? const Chip(
-                avatar: Icon(Icons.verified, size: 18, color: Colors.green),
-                label: Text('Đã xác minh'),
-              )
-            : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          Icon(icon, size: 21, color: colors.primary),
+          const SizedBox(width: 15),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: editing ? 6 : 3),
+                if (editing)
+                  Semantics(
+                    label: label,
+                    child: TextField(
+                      controller: controller,
+                      readOnly: _saving,
+                      maxLines: multiline ? null : 1,
+                      decoration: InputDecoration(
+                        hintText: hint ?? 'Chưa cập nhật',
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SelectableText(
+                    value.isEmpty ? 'Chưa cập nhật' : value,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: value.isEmpty
+                          ? colors.onSurfaceVariant
+                          : colors.onSurface,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (verified)
+            const Tooltip(
+              message: 'Đã xác minh',
+              child: Icon(Icons.verified, size: 20, color: Colors.green),
+            )
+          else if (_isEditing && locked)
+            Icon(Icons.lock_outline, size: 18, color: colors.onSurfaceVariant),
+        ],
       ),
     );
   }

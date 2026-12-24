@@ -5,6 +5,7 @@ import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart
 import 'package:app_do_an/navigator/navigator_screen/reset_password_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
@@ -75,84 +76,87 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Xác minh đặt lại mật khẩu'),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            const AuthHeader(showBrand: false, title: 'Xác minh mã khôi phục'),
-            const SizedBox(height: 16),
-            Text(
-              widget.isPhoneMode
-                  ? widget.demoOtp == null
-                        ? 'Mở thông báo AnPay trên thiết bị này để lấy mã khôi phục 6 số. Nếu chưa thấy mã, hãy kiểm tra quyền thông báo của ứng dụng.'
-                        : 'Nhập mã bên dưới để khôi phục mật khẩu cho số điện thoại có đuôi ${widget.identifier.substring(widget.identifier.length - 4)}.'
-                  : 'Kiểm tra hộp thư ${widget.identifier} để lấy mã khôi phục.',
-              textAlign: TextAlign.center,
-            ),
-            if (widget.isPhoneMode && widget.demoOtp != null) ...[
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        appBar: anPayAppBar(context, title: 'Khôi phục mật khẩu'),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  title: 'Xác minh mã khôi phục',
+                  description: widget.isPhoneMode
+                      ? widget.demoOtp == null
+                            ? 'Mở thông báo AnPay trên thiết bị này để lấy mã khôi phục 6 số. Nếu chưa thấy mã, hãy kiểm tra quyền thông báo của ứng dụng.'
+                            : 'Nhập mã bên dưới để khôi phục mật khẩu cho số điện thoại có đuôi ${widget.identifier.substring(widget.identifier.length - 4)}.'
+                      : 'Kiểm tra hộp thư ${widget.identifier} để lấy mã khôi phục.',
                 ),
-                child: Column(
-                  children: [
-                    const Text('MÃ KHÔI PHỤC DEMO'),
-                    const SizedBox(height: 6),
-                    Text(
-                      widget.demoOtp!,
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(
-                            letterSpacing: 5,
-                            fontWeight: FontWeight.w700,
-                          ),
+                if (widget.isPhoneMode && widget.demoOtp != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const Text(
-                      'Mã mô phỏng, không gửi qua SMS.',
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      children: [
+                        const Text('MÃ KHÔI PHỤC DEMO'),
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.demoOtp!,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                letterSpacing: 5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const Text(
+                          'Mã mô phỏng, không gửi qua SMS.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                ],
+                const SizedBox(height: 24),
+                PinCodeTextField(
+                  appContext: context,
+                  backgroundColor: Colors.transparent,
+                  cursorColor: Theme.of(context).colorScheme.primary,
+                  length: 6,
+                  autoFocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (value) => setState(() => _enteredOtp = value),
+                  pinTheme: PinTheme(
+                    shape: PinCodeFieldShape.box,
+                    activeColor: const Color(0xFF5734B5),
+                    selectedColor: const Color(0xFF5734B5),
+                    inactiveColor: const Color(0xFFD6CEE8),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            PinCodeTextField(
-              appContext: context,
-              length: 6,
-              autoFocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (value) => setState(() => _enteredOtp = value),
-              pinTheme: PinTheme(
-                shape: PinCodeFieldShape.box,
-                activeColor: const Color(0xFF5734B5),
-                selectedColor: const Color(0xFF5734B5),
-                inactiveColor: const Color(0xFFD6CEE8),
-                borderRadius: BorderRadius.circular(8),
-              ),
+                const SizedBox(height: 32),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                  ),
+                  onPressed: _enteredOtp.length == 6 && !_loading
+                      ? _verifyOtp
+                      : null,
+                  child: _loading
+                      ? const CircularProgressIndicator()
+                      : const Text('Xác nhận mã'),
+                ),
+              ],
             ),
-            const SizedBox(height: 32),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 52),
-              ),
-              onPressed: _enteredOtp.length == 6 && !_loading
-                  ? _verifyOtp
-                  : null,
-              child: _loading
-                  ? const CircularProgressIndicator()
-                  : const Text('Xác nhận mã'),
-            ),
-          ],
+          ),
         ),
       ),
     );

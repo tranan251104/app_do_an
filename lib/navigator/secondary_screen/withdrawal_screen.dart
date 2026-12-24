@@ -5,6 +5,7 @@ import 'package:app_do_an/core/util/idempotency_key.dart';
 import 'package:app_do_an/navigator/model/bank_catalog.dart';
 import 'package:app_do_an/navigator/navigator_screen/tabbar_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/transaction_receipt_screen.dart';
+import 'package:app_do_an/navigator/navigator_widget/bank_picker.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
@@ -521,7 +522,7 @@ class _LinkBankScreenState extends State<_LinkBankScreen> {
   final _form = GlobalKey<FormState>();
   final _number = TextEditingController();
   final _owner = TextEditingController();
-  String _bankBin = bankCatalog.first.bin;
+  BankOption _selectedBank = bankCatalog.first;
   bool _confirmOwn = false;
 
   @override
@@ -549,24 +550,33 @@ class _LinkBankScreenState extends State<_LinkBankScreen> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _bankBin,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Ngân hàng',
-                  filled: true,
-                  fillColor: Colors.white,
-                  prefixIcon: Icon(Icons.account_balance_outlined),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () async {
+                  final bank = await showBankPicker(
+                    context,
+                    title: 'Chọn ngân hàng liên kết',
+                  );
+                  if (mounted && bank != null) {
+                    setState(() => _selectedBank = bank);
+                  }
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Ngân hàng',
+                    filled: true,
+                    fillColor: Colors.white,
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: BankLogo(bank: _selectedBank, size: 36),
+                    ),
+                    suffixIcon: const Icon(Icons.keyboard_arrow_down),
+                  ),
+                  child: Text(
+                    _selectedBank.name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                items: bankCatalog
-                    .map(
-                      (b) => DropdownMenuItem(
-                        value: b.bin,
-                        child: Text(b.name, overflow: TextOverflow.ellipsis),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) => setState(() => _bankBin = v ?? _bankBin),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -621,13 +631,10 @@ class _LinkBankScreenState extends State<_LinkBankScreen> {
                     ? null
                     : () {
                         if (!(_form.currentState?.validate() ?? false)) return;
-                        final bank = bankCatalog.firstWhere(
-                          (b) => b.bin == _bankBin,
-                        );
                         Navigator.pop(
                           context,
                           _NewBankInput(
-                            bank,
+                            _selectedBank,
                             _number.text.trim(),
                             _owner.text.trim(),
                           ),

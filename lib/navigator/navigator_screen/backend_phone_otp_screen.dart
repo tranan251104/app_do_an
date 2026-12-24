@@ -195,9 +195,10 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
     final challenge = _challenge;
     final displayPhone = challenge?.maskedPhone ?? widget.phoneNumber;
     return PopScope(
-      canPop: !_verifying,
+      canPop: false,
       child: Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: const Text('Xác minh số điện thoại'),
           centerTitle: true,
         ),
@@ -207,7 +208,7 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const AuthHeader(showBrand: false, title: 'Nhập mã OTP'),
+                const AuthHeader(title: 'Nhập mã OTP'),
                 const SizedBox(height: 16),
                 Text(
                   challenge == null
@@ -275,6 +276,8 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
                   PinCodeTextField(
                     key: ValueKey(challenge.challengeId),
                     appContext: context,
+                    backgroundColor: Colors.transparent,
+                    cursorColor: Theme.of(context).colorScheme.primary,
                     length: 6,
                     autoFocus: true,
                     keyboardType: TextInputType.number,

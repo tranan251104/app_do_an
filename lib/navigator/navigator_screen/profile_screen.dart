@@ -1,6 +1,7 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : _addressController.text.trim(),
       );
       if (!mounted) return;
-      context.go('/goal');
+      await context.push<void>('/goal');
     } on ApiException catch (e) {
       _show(e.message);
     } finally {
@@ -117,6 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final date = _selectedDate;
 
     return Scaffold(
+      appBar: anPayAppBar(context, title: 'Thiết lập tài khoản'),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -129,64 +131,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: 'Cập nhật hồ sơ cá nhân',
                     description:
                         'Hoàn thiện thông tin tài khoản AnPay của bạn.',
-                    screenLabel: 'Thiết lập tài khoản',
                   ),
                   const SizedBox(height: 24),
-                  TextField(
-                    controller: _nameController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _inputDeco('Họ và tên', Icons.person_outline),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _identifierController,
-                    readOnly: true,
-                    decoration: _inputDeco(
-                      'Email hoặc số điện thoại',
-                      Icons.alternate_email,
+                  _ProfileField(
+                    label: 'Họ và tên',
+                    child: TextField(
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _inputDeco(hint: 'Nhập họ và tên'),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: colors.outlineVariant),
-                    ),
-                    tileColor: colors.surfaceContainerLowest,
-                    leading: Icon(
-                      Icons.calendar_today_outlined,
-                      color: colors.primary,
-                    ),
-                    title: const Text('Ngày sinh'),
-                    subtitle: Text(
-                      date == null
-                          ? 'Chọn ngày sinh'
-                          : DateFormat('dd/MM/yyyy').format(date),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _pickDate,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    decoration: _inputDeco('Giới tính', Icons.person_outline),
-                    initialValue: _selectedGender,
-                    isExpanded: true,
-                    items: [
-                      for (final value in genders)
-                        DropdownMenuItem(value: value, child: Text(value)),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _selectedGender = value),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _addressController,
-                    decoration: _inputDeco(
-                      'Địa chỉ',
-                      Icons.location_on_outlined,
+                  _ProfileField(
+                    label: 'Email hoặc số điện thoại',
+                    child: TextField(
+                      controller: _identifierController,
+                      readOnly: true,
+                      decoration: _inputDeco(
+                        fillColor: colors.surfaceContainerLow,
+                        suffixIcon: const Icon(Icons.lock_outline, size: 18),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  _ProfileField(
+                    label: 'Ngày sinh',
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: colors.outlineVariant),
+                      ),
+                      tileColor: colors.surfaceContainerLowest,
+                      title: Text(
+                        date == null
+                            ? 'Chọn ngày sinh'
+                            : DateFormat('dd/MM/yyyy').format(date),
+                      ),
+                      trailing: Icon(
+                        Icons.calendar_today_outlined,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                      onTap: _pickDate,
+                    ),
+                  ),
+                  _ProfileField(
+                    label: 'Giới tính',
+                    child: DropdownButtonFormField<String>(
+                      decoration: _inputDeco(),
+                      hint: const Text('Chọn giới tính'),
+                      initialValue: _selectedGender,
+                      isExpanded: true,
+                      items: [
+                        for (final value in genders)
+                          DropdownMenuItem(value: value, child: Text(value)),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _selectedGender = value),
+                    ),
+                  ),
+                  _ProfileField(
+                    label: 'Địa chỉ',
+                    child: TextField(
+                      controller: _addressController,
+                      decoration: _inputDeco(hint: 'Nhập địa chỉ'),
+                    ),
+                  ),
                   ListTile(
                     tileColor: colors.primaryContainer,
                     shape: RoundedRectangleBorder(
@@ -212,19 +220,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  InputDecoration _inputDeco(String label, IconData icon) {
+  InputDecoration _inputDeco({
+    String? hint,
+    Color? fillColor,
+    Widget? suffixIcon,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: colors.outlineVariant),
     );
     return InputDecoration(
-      prefixIcon: Icon(icon, color: colors.primary),
-      labelText: label,
+      hintText: hint,
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       filled: true,
-      fillColor: colors.surfaceContainerLowest,
+      fillColor: fillColor ?? colors.surfaceContainerLowest,
       border: border,
       enabledBorder: border,
+    );
+  }
+}
+
+class _ProfileField extends StatelessWidget {
+  const _ProfileField({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Semantics(label: label, child: child),
+        ],
+      ),
     );
   }
 }

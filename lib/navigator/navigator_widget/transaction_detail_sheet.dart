@@ -35,7 +35,8 @@ class _TransactionDetailSheet extends StatefulWidget {
   });
 
   @override
-  State<_TransactionDetailSheet> createState() => _TransactionDetailSheetState();
+  State<_TransactionDetailSheet> createState() =>
+      _TransactionDetailSheetState();
 }
 
 class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
@@ -66,7 +67,8 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
     }
   }
 
-  String _money(num value) => '${NumberFormat('#,###', 'vi_VN').format(value)} ₫';
+  String _money(num value) =>
+      '${NumberFormat('#,###', 'vi_VN').format(value)} ₫';
 
   String _statusLabel(String status) {
     switch (status.toUpperCase()) {
@@ -110,7 +112,8 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
   }
 
   String _typeLabel(String type, String direction) {
-    if (type == 'LUCKY_MONEY') return direction == 'IN' ? 'Nhận lì xì' : 'Gửi lì xì';
+    if (type == 'LUCKY_MONEY')
+      return direction == 'IN' ? 'Nhận lì xì' : 'Gửi lì xì';
     if (type == 'INTERNAL_TRANSFER') {
       return direction == 'IN' ? 'Nhận tiền AnPay' : 'Chuyển tiền AnPay';
     }
@@ -131,9 +134,24 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
           color: Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           clipBehavior: Clip.antiAlias,
-          child: data == null
-              ? _buildLoadingOrError()
-              : _buildContent(data),
+          child: Column(
+            children: [
+              SizedBox(
+                height: kToolbarHeight,
+                child: AppBar(
+                  primary: false,
+                  automaticallyImplyLeading: false,
+                  title: const Text('Chi tiết giao dịch'),
+                  actions: const [CloseButton()],
+                ),
+              ),
+              Expanded(
+                child: data == null
+                    ? _buildLoadingOrError()
+                    : _buildContent(data),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -172,166 +190,157 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
     final description = data['description']?.toString();
     final providerReference = data['providerReference']?.toString();
     final simulated = data['simulated'] == true;
-    final createdAt = DateTime.tryParse(data['createdAt']?.toString() ?? '')?.toLocal();
-    final completedAt = DateTime.tryParse(data['completedAt']?.toString() ?? '')?.toLocal();
+    final createdAt = DateTime.tryParse(
+      data['createdAt']?.toString() ?? '',
+    )?.toLocal();
+    final completedAt = DateTime.tryParse(
+      data['completedAt']?.toString() ?? '',
+    )?.toLocal();
     final effectiveTime = completedAt ?? createdAt;
 
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        Container(
-          width: 44,
-          height: 4,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade300,
-            borderRadius: BorderRadius.circular(99),
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: CircleAvatar(
-                    radius: 27,
-                    backgroundColor: _statusColor(status).withOpacity(0.12),
-                    child: Icon(
-                      status.toUpperCase() == 'COMPLETED'
-                          ? Icons.check_circle
-                          : status.toUpperCase() == 'FAILED'
-                              ? Icons.cancel
-                              : Icons.schedule,
-                      color: _statusColor(status),
-                      size: 34,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    _statusLabel(status),
-                    style: TextStyle(
-                      color: _statusColor(status),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    '${incoming ? '+' : '-'}${_money(amount)}',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: incoming ? Colors.green.shade700 : Colors.black87,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    _typeLabel(type, direction),
-                    style: const TextStyle(color: Colors.grey),
-                  ),
-                ),
-                if (_loading) ...[
-                  const SizedBox(height: 12),
-                  const LinearProgressIndicator(minHeight: 2),
-                ],
-                const SizedBox(height: 22),
-                _section(
-                  children: [
-                    if (counterpartyName != null && counterpartyName.isNotEmpty)
-                      _row(
-                        incoming ? 'Người gửi' : 'Người nhận',
-                        counterpartyName,
-                      ),
-                    if (bankName != null && bankName.isNotEmpty)
-                      _row('Ngân hàng', bankName),
-                    if (counterpartyAccount != null && counterpartyAccount.isNotEmpty)
-                      _row(
-                        (type == 'EXTERNAL_BANK_TRANSFER' || type == 'WITHDRAWAL')
-                            ? 'Số tài khoản'
-                            : 'Số tài khoản AnPay',
-                        counterpartyAccount,
-                      ),
-                    if (description != null && description.trim().isNotEmpty)
-                      _row('Nội dung', description.trim()),
-                    _row('Phí', _money(fee)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _section(
-                  children: [
-                    if (effectiveTime != null)
-                      _row(
-                        'Thời gian',
-                        DateFormat('HH:mm:ss · dd/MM/yyyy').format(effectiveTime),
-                      ),
-                    if (reference.isNotEmpty)
-                      _row(
-                        'Mã giao dịch',
-                        reference,
-                        copyValue: reference,
-                      ),
-                    if (providerReference != null && providerReference.isNotEmpty)
-                      _row(
-                        'Mã đối soát',
-                        providerReference,
-                        copyValue: providerReference,
-                      ),
-                  ],
-                ),
-                if (simulated) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.orange.shade100),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.science_outlined, color: Colors.orange),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Giao dịch này được thực hiện trong môi trường mô phỏng AnPay.',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: _loading || _error != null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => TransactionReceiptScreen(data: {...data, 'id': widget.transactionId}))),
-                  icon: const Icon(Icons.receipt_long),
-                  label: const Text('Xem và chia sẻ biên lai'),
-                ),
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Đóng'),
-                ),
-              ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: CircleAvatar(
+              radius: 27,
+              backgroundColor: _statusColor(status).withOpacity(0.12),
+              child: Icon(
+                status.toUpperCase() == 'COMPLETED'
+                    ? Icons.check_circle
+                    : status.toUpperCase() == 'FAILED'
+                    ? Icons.cancel
+                    : Icons.schedule,
+                color: _statusColor(status),
+                size: 34,
+              ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 10),
+          Center(
+            child: Text(
+              _statusLabel(status),
+              style: TextStyle(
+                color: _statusColor(status),
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              '${incoming ? '+' : '-'}${_money(amount)}',
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                color: incoming ? Colors.green.shade700 : Colors.black87,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              _typeLabel(type, direction),
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ),
+          if (_loading) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+          const SizedBox(height: 22),
+          _section(
+            children: [
+              if (counterpartyName != null && counterpartyName.isNotEmpty)
+                _row(incoming ? 'Người gửi' : 'Người nhận', counterpartyName),
+              if (bankName != null && bankName.isNotEmpty)
+                _row('Ngân hàng', bankName),
+              if (counterpartyAccount != null && counterpartyAccount.isNotEmpty)
+                _row(
+                  (type == 'EXTERNAL_BANK_TRANSFER' || type == 'WITHDRAWAL')
+                      ? 'Số tài khoản'
+                      : 'Số tài khoản AnPay',
+                  counterpartyAccount,
+                ),
+              if (description != null && description.trim().isNotEmpty)
+                _row('Nội dung', description.trim()),
+              _row('Phí', _money(fee)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _section(
+            children: [
+              if (effectiveTime != null)
+                _row(
+                  'Thời gian',
+                  DateFormat('HH:mm:ss · dd/MM/yyyy').format(effectiveTime),
+                ),
+              if (reference.isNotEmpty)
+                _row('Mã giao dịch', reference, copyValue: reference),
+              if (providerReference != null && providerReference.isNotEmpty)
+                _row(
+                  'Mã đối soát',
+                  providerReference,
+                  copyValue: providerReference,
+                ),
+            ],
+          ),
+          if (simulated) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.orange.shade100),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.science_outlined, color: Colors.orange),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Giao dịch này được thực hiện trong môi trường mô phỏng AnPay.',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _loading || _error != null
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => TransactionReceiptScreen(
+                        data: {...data, 'id': widget.transactionId},
+                      ),
+                    ),
+                  ),
+            icon: const Icon(Icons.receipt_long),
+            label: const Text('Xem và chia sẻ biên lai'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -374,9 +383,9 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
               onTap: () async {
                 await Clipboard.setData(ClipboardData(text: copyValue));
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Đã sao chép')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('Đã sao chép')));
               },
               child: const Padding(
                 padding: EdgeInsets.all(2),

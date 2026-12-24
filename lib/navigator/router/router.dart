@@ -73,18 +73,23 @@ GoRouter buildRouter(bool isFirstLaunch) {
       ),
       GoRoute(
         path: '/createprofile',
-        builder: (context, state) => const CreateAccountScreen(),
+        builder: (context, state) =>
+            const PopScope(canPop: false, child: CreateAccountScreen()),
       ),
       GoRoute(
         path: '/profile',
-        builder: (context, state) => const ProfileScreen(),
+        builder: (context, state) =>
+            const PopScope(canPop: false, child: ProfileScreen()),
       ),
       GoRoute(path: '/goal', builder: (context, state) => GoalScreen()),
       GoRoute(
         path: '/wallet-number',
         builder: (context, state) {
           final finishToLogin = state.uri.queryParameters['finish'] != 'main';
-          return WalletNumberScreen(finishToLogin: finishToLogin);
+          return PopScope(
+            canPop: false,
+            child: WalletNumberScreen(finishToLogin: finishToLogin),
+          );
         },
       ),
       GoRoute(
@@ -94,10 +99,14 @@ GoRouter buildRouter(bool isFirstLaunch) {
             return const NoTransitionPage<void>(
               key: ValueKey('idle-login'),
               name: '/welcome',
-              child: WelcomeScreen(fromLogin: true, sessionTimedOut: true),
+              child: PopScope(
+                canPop: false,
+                child: WelcomeScreen(fromLogin: true, sessionTimedOut: true),
+              ),
             );
           }
           return MaterialPage<void>(
+            canPop: false,
             key: state.pageKey,
             name: state.name ?? state.path,
             arguments: state.uri.queryParameters,
