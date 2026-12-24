@@ -1,6 +1,8 @@
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -120,16 +122,22 @@ class _StateGoalScreen extends State<GoalScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isLast = currentIndex == pages.length - 1;
+    final actionStyle = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      textStyle: theme.textTheme.titleSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Khám phá AnPay'), centerTitle: true),
+      appBar: anPayAppBar(context, title: 'Thiết lập tài khoản'),
       body: SafeArea(
         child: Column(
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(24, 4, 24, 16),
-              child: Text(
-                'Ba bước nhanh trước khi hoàn tất tài khoản',
-                textAlign: TextAlign.center,
+              padding: EdgeInsets.fromLTRB(24, 20, 24, 24),
+              child: AuthHeader(
+                title: 'Khám phá AnPay',
+                description: 'Vuốt ngang để xem các tính năng.',
               ),
             ),
             Expanded(
@@ -207,26 +215,33 @@ class _StateGoalScreen extends State<GoalScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _assigningRandom ? null : _primaryAction,
-                  child: Text(isLast ? 'Chọn số tài khoản' : 'Tiếp tục'),
-                ),
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton(
+                    style: actionStyle,
+                    onPressed: _assigningRandom ? null : _primaryAction,
+                    child: Text(isLast ? 'Chọn số tài khoản' : 'Tiếp tục'),
+                  ),
+                  if (isLast) ...[
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      style: actionStyle,
+                      onPressed: _assigningRandom
+                          ? null
+                          : _assignRandomAndFinish,
+                      child: _assigningRandom
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Nhận số ngẫu nhiên'),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (isLast)
-              TextButton.icon(
-                onPressed: _assigningRandom ? null : _assignRandomAndFinish,
-                icon: _assigningRandom
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.casino_outlined),
-                label: const Text('Bỏ qua và nhận số ngẫu nhiên'),
-              ),
           ],
         ),
       ),

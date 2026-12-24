@@ -2,13 +2,12 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/auth/data/phone_otp_models.dart';
-import 'package:app_do_an/navigator/navigator_screen/create_account_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/gestures.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,7 +79,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         'identifierEmpty': input.isEmpty,
         'passwordEmpty': password.isEmpty,
       });
-      _show('Vui lòng điền đầy đủ thông tin'.tr());
+      _show('Vui lòng điền đầy đủ thông tin');
       return;
     }
 
@@ -160,6 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: anPayAppBar(context, title: 'Đăng nhập'),
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -168,20 +168,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AuthHeader(
-                  screenLabel: 'Đăng nhập',
-                  title: _isPhoneMode
-                      ? 'Đăng nhập bằng số điện thoại'
-                      : 'Chào mừng trở lại',
-                  description: _isPhoneMode
-                      ? 'Dùng số điện thoại đã đăng ký với AnPay.'
-                      : 'Đăng nhập vào ví AnPay của bạn.',
+                const AuthHeader(
+                  title: 'Chào mừng trở lại',
+                  description: 'Đăng nhập vào ví AnPay của bạn.',
                 ),
                 const SizedBox(height: 24),
                 buildInput(
                   authLayout: true,
                   icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
-                  hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
+                  hint: _isPhoneMode ? 'Số điện thoại' : 'Email',
                   controller: _identifierController,
                   keyboardType: _isPhoneMode
                       ? TextInputType.phone
@@ -191,7 +186,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 buildInput(
                   authLayout: true,
                   icon: const Icon(Icons.lock_outline),
-                  hint: 'Mật khẩu'.tr(),
+                  hint: 'Mật khẩu',
                   controller: _passwordController,
                   obscure: true,
                 ),
@@ -220,28 +215,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                ElevatedButton(
+                FilledButton(
+                  style: authButtonStyle,
                   onPressed: _isLoading ? null : _handleLogin,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5734B5),
-                    minimumSize: const Size(double.infinity, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                   child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Đăng nhập',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Đăng nhập'),
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: authButtonStyle,
                   label: Text(_isPhoneMode ? 'Email' : 'Số điện thoại'),
                   icon: Icon(
                     _isPhoneMode ? Icons.mail_outline : Icons.phone_outlined,
@@ -259,28 +245,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           });
                         },
                 ),
-                const SizedBox(height: 16),
-                RichText(
-                  text: TextSpan(
-                    text: 'Chưa có tài khoản? ',
-                    style: const TextStyle(color: Colors.black),
-                    children: [
-                      TextSpan(
-                        text: 'Register'.tr(),
-                        style: const TextStyle(
-                          color: Color(0xFF5734B5),
-                          fontWeight: FontWeight.bold,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const CreateAccountScreen(),
-                            ),
-                          ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 8),
+                AuthPrompt(
+                  question: 'Chưa có tài khoản?',
+                  action: 'Đăng ký',
+                  onPressed: () => context.go('/createprofile'),
                 ),
               ],
             ),

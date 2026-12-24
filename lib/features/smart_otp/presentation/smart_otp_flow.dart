@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:app_do_an/core/app_services.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/smart_otp/data/smart_otp_activation_push.dart';
@@ -11,6 +12,28 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 const _smartOtpInk = Color(0xFF5734B5);
+
+ButtonStyle _actionStyle(BuildContext context) => ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+  shape: const WidgetStatePropertyAll(
+    RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+  ),
+  textStyle: WidgetStatePropertyAll(
+    Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+  ),
+);
+
+ButtonStyle _cancelStyle(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return _actionStyle(context).merge(
+    FilledButton.styleFrom(
+      backgroundColor: colors.error,
+      foregroundColor: colors.onError,
+    ),
+  );
+}
 
 Future<String> _codeFromSignature(String signature) async {
   final hash = await Sha256().hash(base64Decode(signature));
@@ -366,6 +389,9 @@ class _SmartOtpCodeSheetState extends State<_SmartOtpCodeSheet> {
     final mm = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
     final ss = (_remainingSeconds % 60).toString().padLeft(2, '0');
     final authorization = widget.authorization;
+    final onCancel = widget.working
+        ? null
+        : () => Navigator.of(context).pop(false);
     return _SmartOtpInputPanel(
       pageTitle: widget.isEnrollmentPage ? 'Mã kích hoạt' : null,
       title: widget.isEnrollmentPage
@@ -376,6 +402,45 @@ class _SmartOtpCodeSheetState extends State<_SmartOtpCodeSheet> {
           : authorization == null
           ? 'Mã xác thực kích hoạt'
           : 'Mã xác thực giao dịch',
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            onPressed: expired || widget.working ? null : _approve,
+            style: widget.isEnrollmentPage
+                ? _actionStyle(context)
+                : FilledButton.styleFrom(
+                    backgroundColor: ink,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+            child: Text(
+              widget.working
+                  ? 'Đang xác thực…'
+                  : widget.isEnrollmentPage
+                  ? 'Xác nhận thiết bị'
+                  : 'Xác thực',
+              style: widget.isEnrollmentPage
+                  ? null
+                  : const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        if (widget.isEnrollmentPage) ...[
+          const SizedBox(height: 12),
+          FilledButton(
+            style: _cancelStyle(context),
+            onPressed: onCancel,
+            child: const Text('Hủy'),
+          ),
+        ] else
+          TextButton(
+            onPressed: onCancel,
+            child: Text(authorization == null ? 'Hủy' : 'Hủy giao dịch'),
+          ),
+      ],
       children: [
         const SizedBox(height: 16),
         _SmartOtpCodeBoxes(code: widget.code),
@@ -425,34 +490,6 @@ class _SmartOtpCodeSheetState extends State<_SmartOtpCodeSheet> {
           style: const TextStyle(fontSize: 15, color: Color(0xFF626B7B)),
         ),
         if (widget.error != null) _SmartOtpInputError(widget.error!),
-        const SizedBox(height: 22),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            onPressed: expired || widget.working ? null : _approve,
-            style: FilledButton.styleFrom(
-              backgroundColor: ink,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              widget.working
-                  ? 'Đang xác thực…'
-                  : widget.isEnrollmentPage
-                  ? 'Xác nhận thiết bị'
-                  : 'Xác thực',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: widget.working
-              ? null
-              : () => Navigator.of(context).pop(false),
-          child: Text(authorization == null ? 'Hủy' : 'Hủy giao dịch'),
-        ),
       ],
     );
   }
@@ -479,45 +516,49 @@ class _SmartOtpInputPanel extends StatelessWidget {
     required this.description,
     required this.children,
     this.pageTitle,
+    this.actions = const [],
   });
 
   final String title;
   final String description;
   final List<Widget> children;
   final String? pageTitle;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
     if (pageTitle case final label?) {
-      final theme = Theme.of(context);
       return Scaffold(
-        appBar: AppBar(title: Text(label), centerTitle: true),
+        appBar: AppBar(title: Text(label), automaticallyImplyLeading: false),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+              child: CustomScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(24),
+                    sliver: SliverList.list(
+                      children: [
+                        AuthHeader(title: title, description: description),
+                        ...children,
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    description,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.5,
+                  if (actions.isNotEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: actions,
+                        ),
+                      ),
                     ),
-                  ),
-                  ...children,
                 ],
               ),
             ),
@@ -566,6 +607,10 @@ class _SmartOtpInputPanel extends StatelessWidget {
                   ),
                 ),
                 ...children,
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  ...actions,
+                ],
               ],
             ),
           ),
@@ -854,6 +899,7 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
     final activated = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _SmartOtpEnrollmentSheet(
+          mandatory: widget.mandatory,
           enrollment: _pending,
           signedEnrollment: widget.signedEnrollment,
           onEnroll: _enroll,
@@ -929,75 +975,86 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !widget.mandatory,
-          title: Text(
-            widget.mandatory ? 'AnPay Smart OTP' : 'Kích hoạt Smart OTP',
-          ),
+          title: Text(widget.mandatory ? 'Smart OTP' : 'Kích hoạt Smart OTP'),
         ),
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                awaitingCode ? 'Xác minh thiết bị' : title,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                sliver: SliverList.list(
+                  children: [
+                    AuthHeader(
+                      title: awaitingCode ? 'Xác minh thiết bị' : title,
+                      description: signedPending
+                          ? 'Nhập PIN để tiếp tục kích hoạt thiết bị.'
+                          : awaitingCode
+                          ? 'Nhập mã xác minh để hoàn tất kích hoạt thiết bị.'
+                          : 'Tạo PIN 6 số để xác nhận giao dịch trên điện thoại này.',
+                    ),
+                    if (replacing) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Đăng ký Smart OTP cũ sẽ được thay thế khi bạn kích hoạt thiết bị này.',
+                      ),
+                    ],
+                    if (_error != null) _SmartOtpInputError(_error!),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                signedPending
-                    ? 'Nhập PIN để tiếp tục kích hoạt thiết bị.'
-                    : awaitingCode
-                    ? 'Nhập mã xác minh để hoàn tất kích hoạt thiết bị.'
-                    : 'Tạo PIN 6 số để xác nhận giao dịch trên điện thoại này.',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              if (replacing) ...[
-                const SizedBox(height: 16),
-                const Text(
-                  'Đăng ký Smart OTP cũ sẽ được thay thế khi bạn kích hoạt thiết bị này.',
-                ),
-              ],
-              if (_error != null) _SmartOtpInputError(_error!),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _busy ? null : _openEnrollment,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _smartOtpInk,
-                  minimumSize: const Size(0, 52),
-                ),
-                child: Text(
-                  _busy
-                      ? 'Đang xử lý…'
-                      : signedPending
-                      ? 'Tiếp tục kích hoạt'
-                      : awaitingCode
-                      ? 'Nhập mã kích hoạt'
-                      : replacing
-                      ? 'Bắt đầu kích hoạt lại'
-                      : 'Tạo PIN 6 số',
-                ),
-              ),
-              if (awaitingCode)
-                TextButton(
-                  onPressed: _busy ? null : _restartEnrollment,
-                  child: Text(
-                    signedPending
-                        ? 'Bắt đầu lại'
-                        : 'Bắt đầu lại nếu mã đã hết hạn',
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton(
+                        onPressed: _busy ? null : _openEnrollment,
+                        style: _actionStyle(context),
+                        child: Text(
+                          _busy
+                              ? 'Đang xử lý…'
+                              : signedPending
+                              ? 'Tiếp tục kích hoạt'
+                              : awaitingCode
+                              ? 'Nhập mã kích hoạt'
+                              : replacing
+                              ? 'Bắt đầu kích hoạt lại'
+                              : 'Tạo PIN 6 số',
+                        ),
+                      ),
+                      if (awaitingCode) ...[
+                        const SizedBox(height: 12),
+                        TextButton(
+                          style: _actionStyle(context),
+                          onPressed: _busy ? null : _restartEnrollment,
+                          child: Text(
+                            signedPending
+                                ? 'Bắt đầu lại'
+                                : 'Bắt đầu lại nếu mã đã hết hạn',
+                          ),
+                        ),
+                      ],
+                      if (widget.mandatory) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          style: _actionStyle(context),
+                          onPressed: _busy ? null : widget.onActivated,
+                          child: const Text('Kiểm tra lại thiết bị'),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          style: _cancelStyle(context),
+                          onPressed: _busy ? null : widget.onLogout,
+                          child: const Text('Đăng xuất'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              if (widget.mandatory) ...[
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: _busy ? null : widget.onActivated,
-                  child: const Text('Kiểm tra lại thiết bị'),
-                ),
-                TextButton(
-                  onPressed: _busy ? null : widget.onLogout,
-                  child: const Text('Đăng xuất'),
-                ),
-              ],
+              ),
             ],
           ),
         ),
@@ -1009,7 +1066,9 @@ class _SmartOtpSetupScreenState extends State<SmartOtpSetupScreen> {
 enum _EnrollmentStep { pin, repeatPin, unlock, code, signedCode }
 
 class _SmartOtpEnrollmentSheet extends StatefulWidget {
+  final bool mandatory;
   const _SmartOtpEnrollmentSheet({
+    required this.mandatory,
     required this.enrollment,
     required this.signedEnrollment,
     required this.onEnroll,
@@ -1189,7 +1248,7 @@ class _SmartOtpEnrollmentSheetState extends State<_SmartOtpEnrollmentSheet> {
   Widget build(BuildContext context) {
     if (_step == _EnrollmentStep.signedCode) {
       return PopScope(
-        canPop: !_working,
+        canPop: false,
         child: _SmartOtpCodeSheet(
           code: _signedCode!,
           isEnrollmentPage: true,
@@ -1231,7 +1290,7 @@ class _SmartOtpEnrollmentSheetState extends State<_SmartOtpEnrollmentSheet> {
       ),
     };
     return PopScope(
-      canPop: !_working,
+      canPop: !widget.mandatory && !_working && !isCodeStep,
       child: _SmartOtpInputPanel(
         title: title,
         description: description,
@@ -1241,37 +1300,24 @@ class _SmartOtpEnrollmentSheetState extends State<_SmartOtpEnrollmentSheet> {
           _EnrollmentStep.code => 'Mã kích hoạt',
           _ => 'Kích hoạt Smart OTP',
         },
-        children: [
-          const SizedBox(height: 16),
-          _SmartOtpDigitsField(
-            controller: _digits,
-            focusNode: _focus,
-            label: title,
-            obscureText: !isCodeStep,
-            enabled: !_working,
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-          ),
-          if (isCodeStep && (_digits.text.length < 6 || _error != null))
-            TextButton.icon(
-              onPressed: _working ? null : _pasteCode,
-              icon: const Icon(Icons.content_paste, size: 18),
-              label: const Text('Dán mã'),
-            ),
-          if (_error != null) _SmartOtpInputError(_error!),
-          const SizedBox(height: 16),
+        actions: [
           FilledButton(
             onPressed: _working || _digits.text.length != 6 ? null : _submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: _smartOtpInk,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+            style: _actionStyle(context),
             child: Text(_working ? 'Đang xử lý…' : actionLabel),
           ),
-          TextButton(
+          const SizedBox(height: 12),
+          FilledButton(
+            style: _step == _EnrollmentStep.repeatPin
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onSecondaryContainer,
+                  ).merge(_actionStyle(context))
+                : _cancelStyle(context),
             onPressed: _working
                 ? null
                 : () {
@@ -1291,6 +1337,28 @@ class _SmartOtpEnrollmentSheetState extends State<_SmartOtpEnrollmentSheet> {
               _step == _EnrollmentStep.repeatPin ? 'Quay lại tạo PIN' : 'Hủy',
             ),
           ),
+        ],
+        children: [
+          const SizedBox(height: 16),
+          _SmartOtpDigitsField(
+            controller: _digits,
+            focusNode: _focus,
+            label: title,
+            obscureText: !isCodeStep,
+            enabled: !_working,
+            onChanged: (digits) {
+              if (digits.length == 6) _focus.unfocus();
+              setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+          if (isCodeStep && (_digits.text.length < 6 || _error != null))
+            TextButton.icon(
+              onPressed: _working ? null : _pasteCode,
+              icon: const Icon(Icons.content_paste, size: 18),
+              label: const Text('Dán mã'),
+            ),
+          if (_error != null) _SmartOtpInputError(_error!),
         ],
       ),
     );

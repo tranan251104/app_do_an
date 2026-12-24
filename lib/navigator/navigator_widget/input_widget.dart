@@ -48,6 +48,7 @@ class _InputField extends StatefulWidget {
 }
 
 class _InputFieldState extends State<_InputField> {
+  var _focusNode = FocusNode();
   late bool _obscureText;
 
   @override
@@ -59,6 +60,10 @@ class _InputFieldState extends State<_InputField> {
   @override
   void didUpdateWidget(covariant _InputField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardType != widget.keyboardType) {
+      _focusNode.dispose();
+      _focusNode = FocusNode()..requestFocus();
+    }
     // Conditional forms can reuse this State for another field. Always reset
     // the visibility mode when a password field becomes a normal text field
     // (or the other way around), otherwise a phone number may render as dots.
@@ -68,11 +73,19 @@ class _InputFieldState extends State<_InputField> {
   }
 
   @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: TextField(
+        key: ValueKey(widget.keyboardType),
+        focusNode: _focusNode,
         controller: widget.controller,
         obscureText: _obscureText,
         keyboardType: widget.keyboardType, // 🔹 thêm vào

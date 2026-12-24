@@ -5,11 +5,10 @@ import 'package:app_do_an/features/auth/data/email_otp_models.dart';
 import 'package:app_do_an/features/auth/data/phone_otp_models.dart';
 import 'package:app_do_an/navigator/navigator_screen/backend_phone_otp_screen.dart';
 import 'package:app_do_an/navigator/navigator_screen/email_registration_otp_screen.dart';
-import 'package:app_do_an/navigator/navigator_screen/welcome_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +22,11 @@ class CreateAccountScreen extends StatefulWidget {
 }
 
 class _CreateAccountScreenState extends State<CreateAccountScreen> {
+  static const _buttonSize = Size(double.infinity, 52);
+  static const _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+  );
+
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _identifierController = TextEditingController();
@@ -49,7 +53,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             .trim();
 
     if (input.isEmpty || password.isEmpty || fullName.isEmpty) {
-      _show('Vui lòng điền đầy đủ thông tin'.tr());
+      _show('Vui lòng điền đầy đủ thông tin');
       return;
     }
     final error = PasswordPolicy.validate(password);
@@ -130,6 +134,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: anPayAppBar(context, title: 'Tạo tài khoản'),
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -138,10 +143,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AuthHeader(
-                  screenLabel: _isPhoneMode
-                      ? 'Đăng ký bằng số điện thoại'
-                      : 'Tạo tài khoản',
+                const AuthHeader(
                   title: 'Bắt đầu với AnPay',
                   description: 'Thông tin cơ bản để tạo ví điện tử.',
                 ),
@@ -158,11 +160,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                   hint: 'Tên',
                   controller: _lastNameController,
                 ),
-                const SizedBox(height: 16),
                 buildInput(
                   authLayout: true,
                   icon: Icon(_isPhoneMode ? Icons.phone : Icons.email_outlined),
-                  hint: _isPhoneMode ? 'Số điện thoại'.tr() : 'Email'.tr(),
+                  hint: _isPhoneMode ? 'Số điện thoại' : 'Email',
                   controller: _identifierController,
                   keyboardType: _isPhoneMode
                       ? TextInputType.phone
@@ -171,7 +172,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 buildInput(
                   authLayout: true,
                   icon: const Icon(Icons.lock_outline),
-                  hint: 'Mật khẩu'.tr(),
+                  hint: 'Mật khẩu',
                   controller: _passwordController,
                   obscure: true,
                 ),
@@ -182,10 +183,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                   onPressed: _isLoading ? null : _handleRegister,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF5734B5),
-                    minimumSize: const Size(double.infinity, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    minimumSize: _buttonSize,
+                    shape: _buttonShape,
                   ),
                   child: _isLoading
                       ? const CircularProgressIndicator(color: Colors.white)
@@ -200,6 +199,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 ),
                 const SizedBox(height: 20),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: _buttonSize,
+                    shape: _buttonShape,
+                  ),
                   label: Text(_isPhoneMode ? 'Email' : 'Số điện thoại'),
                   icon: Icon(
                     _isPhoneMode ? Icons.mail_outline : Icons.phone_outlined,
@@ -216,23 +219,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 const SizedBox(height: 20),
                 RichText(
                   text: TextSpan(
-                    text: 'Already have an account? '.tr(),
+                    text: 'Đã có tài khoản? ',
                     style: const TextStyle(color: Colors.black),
                     children: [
                       TextSpan(
-                        text: 'Login'.tr(),
+                        text: 'Đăng nhập',
                         style: const TextStyle(
                           color: Color(0xFF5734B5),
                           fontWeight: FontWeight.bold,
                         ),
                         recognizer: TapGestureRecognizer()
-                          ..onTap = () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const WelcomeScreen(fromLogin: true),
-                            ),
-                          ),
+                          ..onTap = () => context.go('/welcome'),
                       ),
                     ],
                   ),

@@ -6,6 +6,7 @@ import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/service/scanner_service.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -232,8 +233,12 @@ class _QRScanScreenState extends State<QRScanScreen>
     if (!widget.isActive) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: widget.showAppBar && !widget.isTab
-          ? AppBar(title: const Text('Quét mã QR'), centerTitle: true)
+      appBar: widget.showAppBar
+          ? anPayAppBar(
+              context,
+              title: widget.isTab ? 'Quét mã để thanh toán' : 'Quét mã QR',
+              showBackButton: !widget.isTab,
+            )
           : null,
       body: SafeArea(
         child: Padding(
@@ -241,9 +246,10 @@ class _QRScanScreenState extends State<QRScanScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Quét mã để thanh toán', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              const Text('Đưa mã QR vào khung để tiếp tục.'),
+              const Text(
+                'Đưa mã QR vào khung để tiếp tục.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
               Expanded(
                 child: ClipRRect(

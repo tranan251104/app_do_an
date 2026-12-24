@@ -5,6 +5,7 @@ import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_widget/transaction_detail_sheet.dart';
+import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/navigator_widget/anpay_empty_state.dart';
 import 'package:intl/intl.dart';
@@ -658,8 +659,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lịch sử giao dịch'),
+      appBar: anPayAppBar(
+        context,
+        title: 'Lịch sử giao dịch',
+        showBackButton: widget.showBackButton,
         actions: [
           IconButton(
             tooltip: 'Thống kê thu – chi',
@@ -669,10 +672,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                 builder: (_) => const TransactionStatisticsScreen(),
               ),
             ),
-            icon: Icon(Icons.insights, color: colors.primary),
+            icon: const Icon(Icons.insights),
           ),
         ],
-        automaticallyImplyLeading: widget.showBackButton,
       ),
       body: Column(
         children: [

@@ -359,6 +359,10 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          dividerColor: Colors.transparent,
           indicatorWeight: 3,
           labelStyle: const TextStyle(
             fontWeight: FontWeight.w700,
