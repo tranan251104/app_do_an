@@ -31,6 +31,7 @@ class BackendPhoneOtpScreen extends StatefulWidget {
 
 class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
   PhoneOtpChallenge? _challenge;
+  String? _sendError;
   Timer? _clock;
   String _enteredOtp = '';
   bool _sending = false;
@@ -52,7 +53,7 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
   }
 
   Future<void> _sendOtp({bool resend = false}) async {
-    if (_sending || _verifying || _completed) return;
+    if (!mounted || _sending || _verifying || _completed) return;
     final current = _challenge;
     if (resend && current == null) return;
 
@@ -60,7 +61,10 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
       'phone': AppLogger.mask(widget.phoneNumber),
       'resend': resend,
     });
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
 
     try {
       final fcmToken = await NotificationService.currentFcmToken();
@@ -89,9 +93,7 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
             : 'Mã OTP demo đã được tạo.',
       );
     } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _sending = false);
-      _show(error.message);
+      _handleSendError(error.message);
     } catch (error, stackTrace) {
       AppLogger.error(
         'PHONE_OTP_UI',
@@ -99,10 +101,16 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
         error: error,
         stackTrace: stackTrace,
       );
-      if (!mounted) return;
-      setState(() => _sending = false);
-      _show('Không thể gửi OTP. Vui lòng thử lại.');
+      _handleSendError('Không thể gửi OTP. Vui lòng thử lại.');
     }
+  }
+
+  void _handleSendError(String message) {
+    if (!mounted || _completed) return;
+    setState(() {
+      _sending = false;
+      _sendError = message;
+    });
   }
 
   Future<void> _confirmOtp() async {
@@ -195,8 +203,14 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
   Widget build(BuildContext context) {
     final challenge = _challenge;
     final displayPhone = challenge?.maskedPhone ?? widget.phoneNumber;
-    return PopScope(
-      canPop: false,
+    return PopScope<PhoneOtpLoginResult>(
+      canPop: !_verifying,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _completed = true;
+          _clock?.cancel();
+        }
+      },
       child: Scaffold(
         appBar: authAppBar(context, title: 'Xác minh số điện thoại'),
         body: SafeArea(
@@ -207,14 +221,29 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
               children: [
                 const AuthHeader(title: 'Nhập mã OTP'),
                 const SizedBox(height: 16),
-                Text(
-                  challenge == null
-                      ? 'Đang tạo mã OTP cho $displayPhone'
-                      : challenge.delivery == 'FCM'
-                      ? 'Nhập mã OTP đã gửi tới thiết bị cho $displayPhone'
-                      : 'Nhập mã OTP demo cho $displayPhone',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16),
+                if (_sendError != null)
+                  Text(
+                    _sendError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  )
+                else
+                  Text(
+                    challenge == null
+                        ? 'Đang tạo mã OTP cho $displayPhone'
+                        : challenge.delivery == 'FCM'
+                        ? 'Nhập mã OTP đã gửi tới thiết bị cho $displayPhone'
+                        : 'Nhập mã OTP demo cho $displayPhone',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                TextButton(
+                  onPressed: _verifying
+                      ? null
+                      : () => Navigator.maybePop(context),
+                  child: const Text('Đổi số điện thoại'),
                 ),
                 const SizedBox(height: 10),
                 if (challenge != null)

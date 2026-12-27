@@ -177,11 +177,15 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
   ({String? keyword, DateTime from, DateTime to}) _queryWindow() {
     final raw = _searchController.text.trim();
     final exactDate = _exactDateFromSearch(raw);
-    final range = exactDate ?? _periodRange();
+    final range = _periodRange();
     return (
       keyword: exactDate == null && raw.isNotEmpty ? raw : null,
-      from: range.start,
-      to: range.end,
+      from: exactDate != null && exactDate.start.isAfter(range.start)
+          ? exactDate.start
+          : range.start,
+      to: exactDate != null && exactDate.end.isBefore(range.end)
+          ? exactDate.end
+          : range.end,
     );
   }
 
@@ -244,6 +248,10 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     int requestVersion,
     ({String? keyword, DateTime from, DateTime to}) window,
   ) async {
+    if (window.from.isAfter(window.to)) {
+      setState(() => _hasMore = false);
+      return;
+    }
     final knownIds = _transactions.map((tx) => tx['id']?.toString()).toSet();
     final visible = <Map<String, dynamic>>[];
     // A page may contain only pending payments, leaving nothing to scroll.
@@ -263,6 +271,22 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       for (final tx in result.items) {
         final status = tx['status']?.toString().toUpperCase();
         if (status != 'COMPLETED' && status != 'FAILED') continue;
+        if (_status != 'ALL' && status != _status) continue;
+        if (_type != 'ALL' && tx['type']?.toString().toUpperCase() != _type) {
+          continue;
+        }
+        final direction = switch (tx['direction']?.toString().toUpperCase()) {
+          'CREDIT' => 'IN',
+          'DEBIT' => 'OUT',
+          final value => value,
+        };
+        if (_direction != 'ALL' && direction != _direction) continue;
+        final date = DateTime.tryParse(tx['createdAt']?.toString() ?? '');
+        if (date == null ||
+            date.isBefore(window.from) ||
+            date.isAfter(window.to)) {
+          continue;
+        }
         final id = tx['id']?.toString();
         if (id == null || knownIds.add(id)) visible.add(tx);
       }
@@ -286,6 +310,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     var draftStatus = _status;
     var draftPeriod = _period;
     var draftCustom = _customRange;
+    final endFieldKey = GlobalKey();
 
     final applied = await showModalBottomSheet<bool>(
       context: context,
@@ -293,36 +318,44 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          Future<void> chooseCustomDate() async {
-            final now = DateTime.now();
-            final picked = await showDateRangePicker(
-              context: context,
-              firstDate: DateTime(now.year - 10),
-              lastDate: now,
-              initialDateRange:
-                  draftCustom ??
-                  DateTimeRange(
-                    start: now.subtract(const Duration(days: 29)),
-                    end: now,
-                  ),
-              helpText: 'Chọn khoảng tra cứu',
-              saveText: 'Chọn',
-            );
-            if (picked == null) return;
-            final days = picked.end.difference(picked.start).inDays + 1;
-            if (days > 366) {
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Mỗi lần tra cứu tối đa 366 ngày'),
-                ),
+          final today = DateUtils.dateOnly(DateTime.now());
+          final range =
+              draftCustom ??
+              DateTimeRange(
+                start: DateUtils.addDaysToDate(today, -29),
+                end: today,
               );
-              return;
-            }
+          Future<void> chooseDate({required bool start}) async {
+            final lastEnd = DateUtils.addDaysToDate(range.start, 365);
+            final picked = await showDatePicker(
+              context: context,
+              firstDate: start ? DateTime(today.year - 10) : range.start,
+              lastDate: start || lastEnd.isAfter(today) ? today : lastEnd,
+              initialDate: start ? range.start : range.end,
+              helpText: start ? 'Chọn ngày bắt đầu' : 'Chọn ngày kết thúc',
+            );
+            if (picked == null || !context.mounted) return;
+            final from = start ? picked : range.start;
+            var to = start ? range.end : picked;
+            final latest = DateUtils.addDaysToDate(from, 365);
+            if (to.isBefore(from)) to = from;
+            if (to.isAfter(latest)) to = latest;
             setSheetState(() {
-              draftPeriod = 'CUSTOM';
-              draftCustom = picked;
+              draftCustom = DateTimeRange(start: from, end: to);
             });
+          }
+
+          Widget dateField(String label, DateTime date, {required bool start}) {
+            return InkWell(
+              onTap: () => chooseDate(start: start),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: label,
+                  suffixIcon: const Icon(Icons.calendar_today_outlined),
+                ),
+                child: Text(DateFormat('dd/MM/yyyy').format(date)),
+              ),
+            );
           }
 
           return SafeArea(
@@ -330,7 +363,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
             child: FractionallySizedBox(
               heightFactor: 0.88,
               child: Material(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
@@ -509,19 +542,37 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                                   (value) =>
                                       setSheetState(() => draftPeriod = value),
                                 ),
-                                ChoiceChip(
-                                  label: Text(
-                                    draftPeriod == 'CUSTOM' &&
-                                            draftCustom != null
-                                        ? '${DateFormat('dd/MM/yyyy').format(draftCustom!.start)} - ${DateFormat('dd/MM/yyyy').format(draftCustom!.end)}'
-                                        : 'Tùy chọn',
-                                  ),
-                                  selected: draftPeriod == 'CUSTOM',
-                                  selectedColor: Colors.purple.shade100,
-                                  onSelected: (_) => chooseCustomDate(),
-                                ),
+                                _choiceChip('Tùy chọn', 'CUSTOM', draftPeriod, (
+                                  value,
+                                ) {
+                                  setSheetState(() {
+                                    draftPeriod = value;
+                                    draftCustom = range;
+                                  });
+                                  WidgetsBinding.instance.addPostFrameCallback((
+                                    _,
+                                  ) {
+                                    final field = endFieldKey.currentContext;
+                                    if (field != null) {
+                                      Scrollable.ensureVisible(field);
+                                    }
+                                  });
+                                }),
                               ],
                             ),
+                            if (draftPeriod == 'CUSTOM') ...[
+                              const SizedBox(height: 16),
+                              dateField('Từ ngày', range.start, start: true),
+                              const SizedBox(height: 12),
+                              KeyedSubtree(
+                                key: endFieldKey,
+                                child: dateField(
+                                  'Đến ngày',
+                                  range.end,
+                                  start: false,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -532,6 +583,15 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                side: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
                               onPressed: () {
                                 setSheetState(() {
                                   draftType = 'ALL';
@@ -546,13 +606,9 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: ElevatedButton(
+                            child: FilledButton(
                               onPressed: () =>
                                   Navigator.pop(sheetContext, true),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.purple,
-                                foregroundColor: Colors.white,
-                              ),
                               child: const Text('Áp dụng'),
                             ),
                           ),
@@ -592,10 +648,15 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
     String selected,
     ValueChanged<String> onSelected,
   ) {
+    final colors = Theme.of(context).colorScheme;
     return ChoiceChip(
       label: Text(label),
       selected: value == selected,
-      selectedColor: Colors.purple.shade100,
+      selectedColor: colors.primary.withValues(alpha: 0.12),
+      checkmarkColor: colors.primary,
+      labelStyle: value == selected
+          ? TextStyle(color: colors.primary)
+          : null,
       onSelected: (_) => onSelected(value),
     );
   }
@@ -687,6 +748,7 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                   children: [
                     Expanded(
                       child: AnPaySearchField(
+                        borderSide: BorderSide(color: Colors.grey.shade400),
                         controller: _searchController,
                         onChanged: _onSearchChanged,
                         onClear: () {
@@ -712,8 +774,8 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                             child: Container(
                               width: 9,
                               height: 9,
-                              decoration: const BoxDecoration(
-                                color: Colors.purple,
+                              decoration: BoxDecoration(
+                                color: colors.primary,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -733,15 +795,11 @@ class ScheduleTabbarState extends State<ScheduleTabbar> {
                         ('IN', 'Tiền vào'),
                         ('OUT', 'Tiền ra'),
                       ])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: _direction == value,
-                          onSelected: (selected) {
-                            if (!selected) return;
-                            setState(() => _direction = value);
-                            loadTransactions();
-                          },
-                        ),
+                        _choiceChip(label, value, _direction, (_) {
+                          if (_direction == value) return;
+                          setState(() => _direction = value);
+                          loadTransactions();
+                        }),
                       ActionChip(
                         label: Text(_periodLabel()),
                         onPressed: _openFilters,

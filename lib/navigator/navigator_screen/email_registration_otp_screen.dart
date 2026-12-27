@@ -29,6 +29,7 @@ class EmailRegistrationOtpScreen extends StatefulWidget {
 class _EmailRegistrationOtpScreenState
     extends State<EmailRegistrationOtpScreen> {
   EmailOtpChallenge? _challenge;
+  String? _sendError;
   Timer? _clock;
   String _enteredOtp = '';
   bool _sending = false;
@@ -50,7 +51,7 @@ class _EmailRegistrationOtpScreenState
   }
 
   Future<void> _sendOtp({bool resend = false}) async {
-    if (_sending || _verifying || _completed) return;
+    if (!mounted || _sending || _verifying || _completed) return;
     final current = _challenge;
     if (resend && current == null) return;
 
@@ -58,7 +59,10 @@ class _EmailRegistrationOtpScreenState
       'email': AppLogger.mask(widget.email),
       'resend': resend,
     });
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
 
     try {
       final next = resend
@@ -83,9 +87,7 @@ class _EmailRegistrationOtpScreenState
             : 'Mã OTP demo đã được tạo.',
       );
     } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _sending = false);
-      _show(error.message);
+      _handleSendError(error.message);
     } catch (error, stackTrace) {
       AppLogger.error(
         'EMAIL_REGISTRATION_OTP_UI',
@@ -93,10 +95,16 @@ class _EmailRegistrationOtpScreenState
         error: error,
         stackTrace: stackTrace,
       );
-      if (!mounted) return;
-      setState(() => _sending = false);
-      _show('Không thể gửi OTP qua email. Vui lòng thử lại.');
+      _handleSendError('Không thể gửi OTP qua email. Vui lòng thử lại.');
     }
+  }
+
+  void _handleSendError(String message) {
+    if (!mounted || _completed) return;
+    setState(() {
+      _sending = false;
+      _sendError = message;
+    });
   }
 
   Future<void> _confirmOtp() async {
@@ -193,8 +201,14 @@ class _EmailRegistrationOtpScreenState
   Widget build(BuildContext context) {
     final challenge = _challenge;
     final displayEmail = challenge?.maskedEmail ?? widget.email;
-    return PopScope(
-      canPop: false,
+    return PopScope<EmailOtpRegistrationResult>(
+      canPop: !_verifying,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _completed = true;
+          _clock?.cancel();
+        }
+      },
       child: Scaffold(
         appBar: authAppBar(context, title: 'Xác minh email'),
         body: SafeArea(
@@ -205,14 +219,29 @@ class _EmailRegistrationOtpScreenState
               children: [
                 const AuthHeader(title: 'Kiểm tra hộp thư'),
                 const SizedBox(height: 16),
-                Text(
-                  challenge == null
-                      ? 'Đang gửi mã OTP tới $displayEmail'
-                      : challenge.delivery == 'EMAIL'
-                      ? 'Nhập mã OTP đã gửi tới email $displayEmail'
-                      : 'Nhập mã OTP demo cho $displayEmail',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16),
+                if (_sendError != null)
+                  Text(
+                    _sendError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  )
+                else
+                  Text(
+                    challenge == null
+                        ? 'Đang gửi mã OTP tới $displayEmail'
+                        : challenge.delivery == 'EMAIL'
+                        ? 'Nhập mã OTP đã gửi tới email $displayEmail'
+                        : 'Nhập mã OTP demo cho $displayEmail',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                TextButton(
+                  onPressed: _verifying
+                      ? null
+                      : () => Navigator.maybePop(context),
+                  child: const Text('Đổi email'),
                 ),
                 const SizedBox(height: 10),
                 if (challenge != null)

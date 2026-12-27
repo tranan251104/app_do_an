@@ -7,12 +7,14 @@ class AnPaySearchField extends StatefulWidget {
     required this.onChanged,
     this.controller,
     this.onClear,
+    this.borderSide = BorderSide.none,
   });
 
   final String hintText;
   final ValueChanged<String> onChanged;
   final TextEditingController? controller;
   final VoidCallback? onClear;
+  final BorderSide borderSide;
 
   @override
   State<AnPaySearchField> createState() => _AnPaySearchFieldState();
@@ -34,7 +36,7 @@ class _AnPaySearchFieldState extends State<AnPaySearchField> {
         widget.controller ?? (_local ??= TextEditingController());
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(24),
-      borderSide: BorderSide.none,
+      borderSide: widget.borderSide,
     );
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
