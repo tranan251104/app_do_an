@@ -63,6 +63,8 @@ class AppNotification {
 
 class NotificationService {
   static const String _notificationHistoryKey = 'notification_history';
+  static const String _permissionRequestedKey =
+      'notification_permission_requested';
   static const String _androidChannelId = 'anpay_transaction_channel';
   static const String _androidChannelName = 'Biến động số dư';
 
@@ -107,9 +109,9 @@ class NotificationService {
     AppLogger.repo('NOTIFICATION_LOCAL', 'Initialize local notifications');
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const ios = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     const settings = InitializationSettings(android: android, iOS: ios);
 
@@ -135,8 +137,6 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
-      await plugin?.requestNotificationsPermission();
-
       const channel = AndroidNotificationChannel(
         _androidChannelId,
         _androidChannelName,
@@ -158,18 +158,26 @@ class NotificationService {
     // Must be registered before messages arrive while the app is backgrounded.
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    final settings = await _messaging.requestPermission(
-      alert: true,
-      announcement: false,
-      badge: true,
-      carPlay: false,
-      criticalAlert: false,
-      provisional: false,
-      sound: true,
-    );
-    AppLogger.success('FCM', 'Notification permission resolved', {
-      'authorizationStatus': settings.authorizationStatus.name,
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_permissionRequestedKey) != true) {
+        final settings = await _messaging.getNotificationSettings();
+        final status = settings.authorizationStatus;
+        // Android can report denied even before its first permission prompt.
+        if (status == AuthorizationStatus.notDetermined ||
+            (Platform.isAndroid && status == AuthorizationStatus.denied)) {
+          await _messaging.requestPermission();
+        }
+        await prefs.setBool(_permissionRequestedKey, true);
+      }
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'FCM',
+        'Could not check or request notification permission',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     // Foreground FCM notifications are rendered through
     // flutter_local_notifications so Android and iOS behave consistently.
@@ -178,19 +186,6 @@ class NotificationService {
       badge: false,
       sound: false,
     );
-
-    final token = await _messaging.getToken();
-    _lastKnownFcmToken = token;
-    if (token == null || token.isEmpty) {
-      AppLogger.warning(
-        'FCM',
-        'FCM token is not available yet. Check Google Play Services/network.',
-      );
-    } else {
-      AppLogger.success('FCM', 'FCM registration token obtained', {
-        'tokenLength': token.length,
-      });
-    }
 
     await _foregroundSubscription?.cancel();
     _foregroundSubscription = FirebaseMessaging.onMessage.listen(
