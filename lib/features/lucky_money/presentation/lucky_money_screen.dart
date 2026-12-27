@@ -228,6 +228,7 @@ class _LuckyMoneyScreenState extends State<LuckyMoneyScreen> {
               leading: Icon(icon),
               title: Text(title),
               subtitle: Text(subtitle),
+              titleAlignment: ListTileTitleAlignment.center,
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openBox(box),
             ),

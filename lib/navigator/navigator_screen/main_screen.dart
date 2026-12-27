@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_actions.dart';
 import 'package:flutter/material.dart';
@@ -18,33 +19,33 @@ class _StateMainScreen extends State<MainScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Chào mừng đến với AnPay'),
-        ),
+        appBar: authAppBar(context, title: 'Chào mừng đến với AnPay'),
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-            children: [
-              const SizedBox(height: 20),
-              SizedBox(
-                height: (MediaQuery.sizeOf(context).height * .32)
-                    .clamp(96.0, 260.0)
-                    .toDouble(),
-                width: double.infinity,
-                child: Image.asset("assets/images/AnPay.png"),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    "assets/images/AnPay.png",
+                    height: (MediaQuery.sizeOf(context).height * .32)
+                        .clamp(96.0, 260.0)
+                        .toDouble(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Bạn đã sẵn sàng sử dụng ví AnPay.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 13,
+                      fontFamily: "Poppins",
+                    ),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 16),
-              const Text(
-                'Bạn đã sẵn sàng sử dụng ví AnPay.',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
-                  fontFamily: "Poppins",
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         bottomNavigationBar: SafeArea(

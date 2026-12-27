@@ -5,7 +5,7 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/navigator_screen/otp_verify_screen.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_actions.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:flutter/material.dart';
@@ -108,7 +108,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: anPayAppBar(
+      appBar: authAppBar(
         context,
         title: widget.mode == PasswordFlowMode.forgot
             ? 'Khôi phục mật khẩu'

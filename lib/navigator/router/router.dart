@@ -36,6 +36,7 @@ GoRouter buildRouter(bool isFirstLaunch) {
           path == '/' ||
           path == '/main' ||
           path == '/tabbar' ||
+          path == '/tabbar/transfer' ||
           path == '/transfer' ||
           path == '/lucky-money' ||
           path.startsWith('/lucky-money/');
@@ -124,21 +125,46 @@ GoRouter buildRouter(bool isFirstLaunch) {
       ),
       GoRoute(
         path: '/tabbar',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final rawTab =
               int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
           final tab = rawTab.clamp(0, 4).toInt();
-          return TabbarScreen(
+          final tabs = TabbarScreen(
             initialIndex: tab,
             homeAction: state.uri.queryParameters['action'],
             initialTransactionId: state.uri.queryParameters['transactionId'],
             navigationToken: state.uri.queryParameters['notification'],
           );
+          // Pageless transfer forms belong to the page underneath them.
+          // Replace that page when starting again after a completed transfer.
+          if (state.uri.path == '/tabbar/transfer' && state.extra is String) {
+            return NoTransitionPage<void>(
+              key: ValueKey('home-after-${state.extra}'),
+              child: tabs,
+            );
+          }
+          return MaterialPage<void>(
+            key: state.pageKey,
+            name: state.path,
+            child: tabs,
+          );
         },
+        routes: [
+          GoRoute(
+            path: 'transfer',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.extra is String
+                  ? ValueKey('transfer-after-${state.extra}')
+                  : state.pageKey,
+              child: const TransferMoneyScreen(),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/transfer',
-        builder: (context, state) => const TransferMoneyScreen(),
+        redirect: (context, state) =>
+            state.uri.replace(path: '/tabbar/transfer').toString(),
       ),
       GoRoute(
         path: '/lucky-money',

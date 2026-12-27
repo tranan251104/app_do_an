@@ -180,6 +180,7 @@ class _GenericTravelSearchScreenState extends State<GenericTravelSearchScreen> {
       subtitle: Text(
         date == null ? 'Chọn ngày' : DateFormat('dd/MM/yyyy').format(date),
       ),
+      titleAlignment: ListTileTitleAlignment.center,
       trailing: const Icon(Icons.chevron_right),
       onTap: open,
     );

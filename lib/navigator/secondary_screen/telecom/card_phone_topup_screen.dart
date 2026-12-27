@@ -1,5 +1,7 @@
+import 'package:app_do_an/navigator/service/app_data.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
@@ -39,30 +41,18 @@ class _CardTopupScreenState extends State<CardTopupScreen> {
                     style: theme.textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    "Chọn nhà mạng",
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    children: ["Viettel", "MobiFone", "VinaPhone"].map((p) {
-                      final isSelected = _selectedProvider == p;
-                      return ChoiceChip(
-                        label: Text(p),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          AppLogger.action('CARD TOPUP provider selected', {
-                            'provider': p,
-                          });
-                          setState(() => _selectedProvider = p);
-                        },
-                        selectedColor: colors.primary,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black,
-                        ),
-                      );
-                    }).toList(),
+                  ProviderDropdown(
+                    label: 'Chọn nhà mạng',
+                    value: _selectedProvider,
+                    providers: AppData.phoneCards.map(
+                      (card) => card['brand'] as String,
+                    ),
+                    onSelected: (value) {
+                      AppLogger.action('CARD TOPUP provider selected', {
+                        'provider': value,
+                      });
+                      setState(() => _selectedProvider = value);
+                    },
                   ),
                   const SizedBox(height: 24),
                   DropdownButtonFormField<int>(

@@ -1,9 +1,10 @@
 import 'package:app_do_an/core/vnd_input.dart';
-import 'dart:async';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
+import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 class TollServiceScreen extends StatefulWidget {
@@ -26,7 +27,6 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7FA),
       appBar: AppBar(title: const Text('Thu phí không dừng')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -108,7 +108,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Chế độ demo: luồng nạp tiền có đủ các bước nhập thông tin, xác nhận, OTP, xử lý và biên lai nhưng không gọi backend ETC và không trừ tiền thật.',
+                    'Nạp ETC sử dụng số dư ví thử nghiệm và Smart OTP. Không chuyển tiền đến VETC hoặc ePass.',
                     style: TextStyle(fontSize: 13, height: 1.35),
                   ),
                 ),
@@ -125,11 +125,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.purple.shade700, Colors.deepPurple.shade400],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Theme.of(context).colorScheme.primary,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -316,10 +312,12 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: Colors.purple.shade50,
-                        child: const Icon(
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        child: Icon(
                           Icons.directions_car,
-                          color: Colors.purple,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -402,8 +400,13 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
                     (row) => ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: Colors.purple.shade50,
-                        child: const Icon(Icons.toll, color: Colors.purple),
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.toll,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                       title: Text(
                         row.$1,
@@ -447,7 +450,7 @@ class _TollServiceScreenState extends State<TollServiceScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Các giao dịch demo chỉ tồn tại trong phiên chạy ứng dụng.',
+                'Danh sách này chỉ hiển thị lần nạp trong phiên. Xem lịch sử ví để tra cứu giao dịch cũ.',
                 style: TextStyle(color: Colors.grey.shade600),
               ),
               const SizedBox(height: 14),
@@ -549,15 +552,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   late final TextEditingController _accountController;
   late final TextEditingController _plateController;
   late final TextEditingController _amountController;
-  late final TextEditingController _otpController;
-
-  int _step = 0;
   int _amount = 0;
-  bool _lookupLoading = false;
-  bool _accountVerified = false;
-  bool _processing = false;
-  String? _verifiedName;
-  _EtcDemoTransaction? _completedTransaction;
 
   static const List<int> _quickAmounts = [100000, 200000, 500000, 1000000];
 
@@ -568,7 +563,6 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
     _accountController = TextEditingController(text: widget.initialAccountCode);
     _plateController = TextEditingController(text: widget.initialVehiclePlate);
     _amountController = TextEditingController();
-    _otpController = TextEditingController();
   }
 
   @override
@@ -576,7 +570,6 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
     _accountController.dispose();
     _plateController.dispose();
     _amountController.dispose();
-    _otpController.dispose();
     super.dispose();
   }
 
@@ -593,7 +586,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
     });
   }
 
-  Future<void> _verifyAccountAndContinue() async {
+  Future<void> _continueToCheckout() async {
     final account = _accountController.text.trim();
     final plate = _plateController.text.trim().toUpperCase();
     final amount = _parsedAmount;
@@ -607,54 +600,36 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
       return;
     }
 
-    setState(() => _lookupLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-
-    setState(() {
-      _lookupLoading = false;
-      _accountVerified = true;
-      _verifiedName = 'NGUYEN VAN AN';
-      _step = 1;
-      _amount = amount;
-      _plateController.text = plate;
-    });
-  }
-
-  void _goToOtp() {
-    setState(() => _step = 2);
-  }
-
-  Future<void> _verifyOtp() async {
-    final otp = _otpController.text.trim();
-    if (otp != '123456') {
-      _showMessage('OTP demo chưa đúng. Hãy nhập 123456.');
+    if (amount > 50000000) {
+      _showMessage('Số tiền nạp tối đa là 50.000.000đ.');
       return;
     }
 
-    setState(() {
-      _step = 3;
-      _processing = true;
-    });
-
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (!mounted) return;
-
-    final now = DateTime.now();
-    final tx = _EtcDemoTransaction(
-      provider: _provider,
-      accountCode: _accountController.text.trim(),
-      vehiclePlate: _plateController.text.trim().toUpperCase(),
-      amount: _amount,
-      transactionId: 'ETC${now.millisecondsSinceEpoch.toString().substring(4)}',
-      createdAt: now,
+    String? reference;
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DemoUtilityCheckoutScreen(
+          service: 'Nạp tiền ETC',
+          provider: _provider,
+          detail: 'Tài khoản $account • Biển số $plate',
+          amount: amount,
+          onCompleted: (value) => reference = value,
+        ),
+      ),
     );
-
-    setState(() {
-      _processing = false;
-      _completedTransaction = tx;
-      _step = 4;
-    });
+    if (!mounted || reference == null) return;
+    Navigator.pop(
+      context,
+      _EtcDemoTransaction(
+        provider: _provider,
+        accountCode: account,
+        vehiclePlate: plate,
+        amount: amount,
+        transactionId: reference!,
+        createdAt: DateTime.now(),
+      ),
+    );
   }
 
   void _showMessage(String message) {
@@ -664,7 +639,6 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   }
 
   Future<bool> _confirmExit() async {
-    if (_step == 4) return true;
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -690,7 +664,7 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _step == 4,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         final shouldExit = await _confirmExit();
@@ -699,77 +673,8 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F7FA),
         appBar: AppBar(title: const Text('Nạp tiền ETC')),
-        body: Column(
-          children: [
-            if (_step < 4) _buildStepHeader(),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: switch (_step) {
-                  0 => _buildInputStep(),
-                  1 => _buildConfirmStep(),
-                  2 => _buildOtpStep(),
-                  3 => _buildProcessingStep(),
-                  _ => _buildSuccessStep(),
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStepHeader() {
-    const titles = ['Thông tin', 'Xác nhận', 'OTP', 'Xử lý'];
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Row(
-        children: List.generate(titles.length, (index) {
-          final active = index <= _step;
-          return Expanded(
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: active
-                      ? Colors.purple
-                      : Colors.grey.shade300,
-                  child: Text(
-                    '${index + 1}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    titles[index],
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.normal,
-                      color: active ? Colors.purple : Colors.grey,
-                    ),
-                  ),
-                ),
-                if (index < titles.length - 1)
-                  Container(
-                    width: 10,
-                    height: 1,
-                    color: active
-                        ? Colors.purple.shade200
-                        : Colors.grey.shade300,
-                  ),
-              ],
-            ),
-          );
-        }),
+        body: SafeArea(child: _buildInputStep()),
       ),
     );
   }
@@ -780,39 +685,24 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
       key: const ValueKey('input'),
       padding: const EdgeInsets.all(16),
       children: [
-        _DemoBanner(
+        const _DemoBanner(
           text:
-              'Demo tra cứu tài khoản ETC: ứng dụng sẽ giả lập phản hồi từ $_provider trước khi sang bước xác nhận.',
+              'Thông tin ETC chỉ dùng để mô phỏng. Vui lòng kiểm tra tài khoản và biển số trước khi thanh toán.',
         ),
         const SizedBox(height: 14),
         _SectionCard(
           title: 'Thông tin tài khoản ETC',
           child: Column(
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _provider,
-                decoration: const InputDecoration(
-                  labelText: 'Nhà cung cấp',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.toll_outlined),
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'VETC', child: Text('VETC')),
-                  DropdownMenuItem(value: 'ePass', child: Text('ePass')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _provider = value;
-                      _accountVerified = false;
-                    });
-                  }
-                },
+              ProviderDropdown(
+                label: 'Nhà cung cấp',
+                providers: const ['VETC', 'ePass'],
+                value: _provider,
+                onSelected: (value) => setState(() => _provider = value),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _accountController,
-                onChanged: (_) => setState(() => _accountVerified = false),
                 decoration: const InputDecoration(
                   labelText: 'Mã tài khoản ETC / số điện thoại',
                   hintText: 'Ví dụ: 0912345678',
@@ -823,7 +713,6 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: _plateController,
-                onChanged: (_) => setState(() => _accountVerified = false),
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
                   labelText: 'Biển số xe',
@@ -847,12 +736,8 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
                 onChanged: (value) {
                   setState(() => _amount = _parsedAmount);
                 },
-                decoration: const InputDecoration(
-                  labelText: 'Nhập số tiền',
-                  suffixText: 'đ',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.payments_outlined),
-                ),
+                style: vndFieldStyle,
+                decoration: vndDecoration(context, 'Nhập số tiền'),
               ),
               const SizedBox(height: 10),
               Align(
@@ -862,6 +747,13 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
                   runSpacing: 8,
                   children: _quickAmounts.map((amount) {
                     return ChoiceChip(
+                      selectedColor: Theme.of(context).colorScheme.primary,
+                      checkmarkColor: Theme.of(context).colorScheme.onPrimary,
+                      labelStyle: TextStyle(
+                        color: _amount == amount
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
                       label: Text('${formatter.format(amount)}đ'),
                       selected: _amount == amount,
                       onSelected: (_) => _setAmount(amount),
@@ -878,356 +770,32 @@ class _EtcTopupFlowScreenState extends State<_EtcTopupFlowScreen> {
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              backgroundColor: Colors.purple.shade50,
-              child: const Icon(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
                 Icons.account_balance_wallet_outlined,
-                color: Colors.purple,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             title: const Text(
               'Ví AnPay',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
-            subtitle: const Text('Số dư demo: 5.000.000đ'),
-            trailing: const Icon(Icons.check_circle, color: Colors.purple),
+            subtitle: const Text('Sử dụng số dư ví thử nghiệm'),
+            trailing: Icon(
+              Icons.check_circle,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
         ),
         const SizedBox(height: 20),
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: _lookupLoading ? null : _verifyAccountAndContinue,
+            onPressed: _continueToCheckout,
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 15),
             ),
-            child: _lookupLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('KIỂM TRA & TIẾP TỤC'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildConfirmStep() {
-    final money = NumberFormat.decimalPattern('vi');
-    return ListView(
-      key: const ValueKey('confirm'),
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.green.shade50,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.green.shade200),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.verified, color: Colors.green),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _accountVerified
-                      ? 'Đã xác minh tài khoản ETC demo: $_verifiedName'
-                      : 'Thông tin tài khoản đã sẵn sàng.',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        _SectionCard(
-          title: 'Chi tiết giao dịch',
-          child: Column(
-            children: [
-              _ConfirmRow(label: 'Nhà cung cấp', value: _provider),
-              _ConfirmRow(
-                label: 'Tài khoản ETC',
-                value: _accountController.text.trim(),
-              ),
-              _ConfirmRow(
-                label: 'Chủ tài khoản',
-                value: _verifiedName ?? 'NGUYEN VAN AN',
-              ),
-              _ConfirmRow(
-                label: 'Biển số xe',
-                value: _plateController.text.trim().toUpperCase(),
-              ),
-              _ConfirmRow(
-                label: 'Số tiền nạp',
-                value: '${money.format(_amount)}đ',
-              ),
-              const _ConfirmRow(label: 'Phí dịch vụ', value: '0đ'),
-              const Divider(height: 24),
-              _ConfirmRow(
-                label: 'Tổng thanh toán',
-                value: '${money.format(_amount)}đ',
-                emphasize: true,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        _SectionCard(
-          title: 'Thanh toán bằng',
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              backgroundColor: Colors.purple.shade50,
-              child: const Icon(
-                Icons.account_balance_wallet_outlined,
-                color: Colors.purple,
-              ),
-            ),
-            title: const Text(
-              'Ví AnPay',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text('Số dư demo: 5.000.000đ'),
-            trailing: const Icon(Icons.check_circle, color: Colors.purple),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const _DemoBanner(
-          text:
-              'Bước tiếp theo sẽ gửi OTP demo. Không có tiền thật bị trừ và không có yêu cầu nào được gửi đến VETC/ePass.',
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => setState(() => _step = 0),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                ),
-                child: const Text('CHỈNH SỬA'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: FilledButton(
-                onPressed: _goToOtp,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                ),
-                child: Text('XÁC NHẬN ${money.format(_amount)}đ'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOtpStep() {
-    return ListView(
-      key: const ValueKey('otp'),
-      padding: const EdgeInsets.all(20),
-      children: [
-        const SizedBox(height: 18),
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: Colors.purple.shade50,
-          child: const Icon(Icons.sms_outlined, color: Colors.purple, size: 38),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Xác thực giao dịch',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Nhập mã OTP 6 số để xác nhận nạp tiền cho ${_plateController.text.trim().toUpperCase()}.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey.shade700, height: 1.4),
-        ),
-        const SizedBox(height: 22),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.lightbulb_outline),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'OTP demo: 123456',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        TextField(
-          controller: _otpController,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          maxLength: 6,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 10,
-          ),
-          decoration: const InputDecoration(
-            counterText: '',
-            hintText: '------',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: () {
-            _otpController.text = '123456';
-            _showMessage('Đã điền OTP demo 123456.');
-          },
-          child: const Text('ĐIỀN OTP DEMO'),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _verifyOtp,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 15),
-            ),
-            child: const Text('XÁC THỰC & THANH TOÁN'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProcessingStep() {
-    return Center(
-      key: const ValueKey('processing'),
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const SizedBox(
-              width: 58,
-              height: 58,
-              child: CircularProgressIndicator(strokeWidth: 5),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Đang xử lý giao dịch...',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _processing
-                  ? 'AnPay đang mô phỏng bước gửi yêu cầu nạp tiền đến nhà cung cấp ETC.'
-                  : 'Hoàn tất xử lý.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade700, height: 1.4),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Vui lòng không đóng ứng dụng',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuccessStep() {
-    final tx = _completedTransaction!;
-    final money = NumberFormat.decimalPattern('vi');
-    final time = DateFormat('dd/MM/yyyy • HH:mm:ss').format(tx.createdAt);
-
-    return ListView(
-      key: const ValueKey('success'),
-      padding: const EdgeInsets.all(18),
-      children: [
-        const SizedBox(height: 12),
-        CircleAvatar(
-          radius: 42,
-          backgroundColor: Colors.green.shade50,
-          child: const Icon(Icons.check_circle, color: Colors.green, size: 64),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Nạp tiền thành công',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${money.format(tx.amount)}đ',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: Colors.purple,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'GIAO DỊCH DEMO',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Colors.orange,
-          ),
-        ),
-        const SizedBox(height: 22),
-        _SectionCard(
-          title: 'Biên lai giao dịch',
-          child: Column(
-            children: [
-              _ConfirmRow(label: 'Mã giao dịch', value: tx.transactionId),
-              _ConfirmRow(label: 'Thời gian', value: time),
-              _ConfirmRow(label: 'Dịch vụ', value: 'Nạp tiền ETC'),
-              _ConfirmRow(label: 'Nhà cung cấp', value: tx.provider),
-              _ConfirmRow(label: 'Tài khoản', value: tx.accountCode),
-              _ConfirmRow(label: 'Biển số', value: tx.vehiclePlate),
-              _ConfirmRow(label: 'Nguồn tiền', value: 'Ví AnPay (Demo)'),
-              const _ConfirmRow(label: 'Phí', value: '0đ'),
-              const Divider(height: 24),
-              _ConfirmRow(
-                label: 'Tổng tiền',
-                value: '${money.format(tx.amount)}đ',
-                emphasize: true,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        const _DemoBanner(
-          text:
-              'Biên lai này chỉ để trình diễn luồng nghiệp vụ. Không có giao dịch thật tại VETC/ePass hoặc ví AnPay.',
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: () => Navigator.pop(context, tx),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 15),
-            ),
-            child: const Text('HOÀN TẤT'),
+            child: const Text('Tiếp tục'),
           ),
         ),
       ],
@@ -1261,7 +829,9 @@ class _PrimaryActionCard extends StatelessWidget {
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.purple.shade100),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1269,8 +839,12 @@ class _PrimaryActionCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 24,
-                backgroundColor: Colors.purple.shade50,
-                child: Icon(icon, color: Colors.purple, size: 27),
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  icon,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 27,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
@@ -1324,14 +898,15 @@ class _UtilityTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: CircleAvatar(
-          backgroundColor: Colors.purple.shade50,
-          child: Icon(icon, color: Colors.purple),
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 3),
           child: Text(subtitle, style: const TextStyle(fontSize: 12.5)),
         ),
+        titleAlignment: ListTileTitleAlignment.center,
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
@@ -1421,15 +996,15 @@ class _EtcAccountManagerSheetState extends State<_EtcAccountManagerSheet> {
             ),
             const SizedBox(height: 18),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _provider,
               decoration: const InputDecoration(
                 labelText: 'Nhà cung cấp',
                 border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.toll_outlined),
               ),
               items: const [
-                DropdownMenuItem(value: 'VETC', child: Text('VETC')),
-                DropdownMenuItem(value: 'ePass', child: Text('ePass')),
+                DropdownMenuItem(value: 'VETC', child: ProviderLabel('VETC')),
+                DropdownMenuItem(value: 'ePass', child: ProviderLabel('ePass')),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _provider = value);
@@ -1593,11 +1168,12 @@ class _SupportTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
-        backgroundColor: Colors.purple.shade50,
-        child: Icon(icon, color: Colors.purple),
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(subtitle),
+      titleAlignment: ListTileTitleAlignment.center,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         ScaffoldMessenger.of(
@@ -1636,42 +1212,4 @@ class _EtcDemoTransaction {
     required this.transactionId,
     required this.createdAt,
   });
-}
-
-class _ConfirmRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool emphasize;
-
-  const _ConfirmRow({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(label, style: TextStyle(color: Colors.grey.shade700)),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontWeight: emphasize ? FontWeight.bold : FontWeight.w600,
-                color: emphasize ? Colors.purple : null,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

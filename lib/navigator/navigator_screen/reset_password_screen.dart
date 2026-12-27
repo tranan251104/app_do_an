@@ -3,7 +3,7 @@ import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:flutter/material.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
 
@@ -65,7 +65,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: anPayAppBar(context, title: 'Khôi phục mật khẩu'),
+        appBar: authAppBar(context, title: 'Khôi phục mật khẩu'),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

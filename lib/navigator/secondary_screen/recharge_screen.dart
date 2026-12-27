@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
@@ -212,10 +213,6 @@ class _RechargeScreenState extends State<RechargeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: colors.outlineVariant),
-    );
     return Scaffold(
       appBar: AppBar(title: const Text('Nạp tiền vào ví'), centerTitle: true),
       body: SafeArea(
@@ -234,19 +231,8 @@ class _RechargeScreenState extends State<RechargeScreen> {
               inputFormatters: const [VndInputFormatter()],
               onChanged: (value) =>
                   setState(() => _amount = parseVndInput(value) ?? 0),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w800,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Số tiền muốn nạp',
-                hintText: '0',
-                suffixText: '₫',
-                filled: true,
-                fillColor: colors.surfaceContainerLowest,
-                border: border,
-                enabledBorder: border,
-              ),
+              style: vndFieldStyle,
+              decoration: vndDecoration(context, 'Số tiền muốn nạp'),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -341,7 +327,16 @@ class _RechargeResultScreen extends StatelessWidget {
               icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('Xem lịch sử giao dịch'),
             ),
-            TextButton(
+            const SizedBox(height: 10),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFCAC4D0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Về trang chủ'),
             ),

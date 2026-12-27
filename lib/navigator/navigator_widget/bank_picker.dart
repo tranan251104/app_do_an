@@ -98,6 +98,7 @@ Future<BankOption?> showBankPicker(
                               ),
                             ),
                             subtitle: Text('${bank.code} · BIN ${bank.bin}'),
+                            titleAlignment: ListTileTitleAlignment.center,
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.pop(sheetContext, bank),
                           ),

@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
 import '../../../navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
@@ -240,11 +241,8 @@ class _LuckyMoneyCreateScreenState extends State<LuckyMoneyCreateScreen> {
             enabled: !_busy && !_uncertainPrepare,
             keyboardType: TextInputType.number,
             inputFormatters: const [VndInputFormatter(maxDigits: 12)],
-            decoration: const InputDecoration(
-              labelText: 'Số tiền lì xì',
-              suffixText: '₫',
-              border: OutlineInputBorder(),
-            ),
+            style: vndFieldStyle,
+            decoration: vndDecoration(context, 'Số tiền lì xì'),
             validator: (_) => _value < 10000
                 ? 'Số tiền tối thiểu 10.000 ₫'
                 : _value > (_balance ?? 0)

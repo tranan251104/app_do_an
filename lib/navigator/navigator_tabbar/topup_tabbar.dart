@@ -4,6 +4,7 @@ import 'package:app_do_an/navigator/model/promotion.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
 import 'package:app_do_an/navigator/service/promotion_repository.dart';
 import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -211,10 +212,15 @@ class _TopUpTabbarState extends State<TopUpTabbar>
       elevation: 0,
       color: colors.surfaceContainerLowest,
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: colors.primaryContainer,
-          foregroundColor: colors.onPrimaryContainer,
-          child: Icon(_iconFor(promotion.iconKey)),
+        titleAlignment: ListTileTitleAlignment.center,
+        leading: ProviderLogo(
+          promotion.iconKey == 'anpay' ? 'AnPay' : promotion.brand,
+          size: 40,
+          fallback: CircleAvatar(
+            backgroundColor: colors.primaryContainer,
+            foregroundColor: colors.onPrimaryContainer,
+            child: Icon(_iconFor(promotion.iconKey)),
+          ),
         ),
         title: Text(promotion.brand),
         subtitle: Text('${promotion.description}\n$expiryLabel'),

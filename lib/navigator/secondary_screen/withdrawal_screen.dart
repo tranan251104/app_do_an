@@ -1,4 +1,6 @@
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
+import 'package:app_do_an/features/withdrawal/data/withdrawal_selection.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/core/util/idempotency_key.dart';
@@ -8,6 +10,7 @@ import 'package:app_do_an/navigator/navigator_screen/transaction_receipt_screen.
 import 'package:app_do_an/navigator/navigator_widget/bank_picker.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
+import 'package:app_do_an/navigator/navigator_widget/transaction_action_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -33,6 +36,7 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
   bool _balanceLoaded = false;
   String? _walletCode;
   bool _loading = true;
+  bool _loadFailed = false;
   bool _busy = false;
   String? _pendingIdempotency;
 
@@ -61,25 +65,35 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
     try {
       final values = await Future.wait<dynamic>([
         AppServices.withdrawal.linkedBanks(),
-        AppServices.wallet.me(),
+        if (!widget.manageBanksOnly) AppServices.wallet.me(),
       ]);
       if (!mounted) return;
       final accounts = List<Map<String, dynamic>>.from(values[0] as List);
-      final wallet = Map<String, dynamic>.from(values[1] as Map);
+      final wallet = widget.manageBanksOnly
+          ? const <String, dynamic>{}
+          : Map<String, dynamic>.from(values[1] as Map);
+      final code = wallet['walletCode']?.toString();
+      final selected = widget.manageBanksOnly
+          ? null
+          : await WithdrawalSelection.restore(code, [
+              for (final account in accounts)
+                if (account['id'] != null) account['id'].toString(),
+            ], current: code == _walletCode ? _selected : null);
+      if (!mounted) return;
       setState(() {
+        _loadFailed = false;
         _banks = accounts;
         _balance = (wallet['availableBalance'] as num?)?.toInt() ?? 0;
         _balanceLoaded = wallet['availableBalance'] is num;
-        _walletCode = wallet['walletCode']?.toString();
-        if (!accounts.any((x) => x['id']?.toString() == _selected)) {
-          _selected = accounts.isEmpty
-              ? null
-              : accounts.first['id']?.toString();
-        }
+        _walletCode = code;
+        if (_selected != selected) _pendingIdempotency = null;
+        _selected = selected;
       });
     } on ApiException catch (e) {
+      _loadFailed = true;
       _snack(e.message);
     } catch (_) {
+      _loadFailed = true;
       _snack('Không tải được danh sách tài khoản ngân hàng liên kết.');
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -102,6 +116,10 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
       if (!mounted) return;
       _selected = item['id']?.toString();
       _pendingIdempotency = null;
+      if (_selected != null) {
+        await WithdrawalSelection.remember(_walletCode, _selected!);
+        if (!mounted) return;
+      }
       await _load();
       if (!mounted) return;
       await Navigator.of(context).push<void>(
@@ -295,6 +313,19 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Chưa tải được thông tin tài khoản.'),
+                  OutlinedButton(
+                    onPressed: _load,
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
@@ -322,67 +353,76 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                     color: theme.colorScheme.surfaceContainerLowest,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: RadioGroup<String>(
-                        groupValue: _selected,
-                        onChanged: (value) => setState(() {
-                          _selected = value;
-                          _pendingIdempotency = null;
-                        }),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              manageBanks
-                                  ? 'Tài khoản đã liên kết'
-                                  : 'Tài khoản nhận',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            manageBanks
+                                ? 'Tài khoản đã liên kết'
+                                : 'Tài khoản nhận',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
                             ),
-                            const SizedBox(height: 12),
-                            if (_banks.isEmpty)
-                              const Text(
-                                'Chưa có tài khoản liên kết. Hãy thêm ngân hàng trước khi rút tiền.',
-                              ),
-                            for (final bank in _banks)
-                              if (manageBanks)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: const Icon(
-                                    Icons.account_balance_outlined,
-                                  ),
-                                  title: Text(
-                                    bank['bankName']?.toString() ?? 'Ngân hàng',
-                                  ),
-                                  subtitle: Text(
-                                    bank['accountNumberMasked']?.toString() ??
-                                        '',
-                                  ),
-                                  trailing: IconButton(
-                                    tooltip: 'Bỏ liên kết',
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _unlink(bank),
-                                  ),
-                                )
-                              else
-                                RadioListTile<String>(
-                                  contentPadding: EdgeInsets.zero,
-                                  value: bank['id'].toString(),
-                                  enabled: !_busy,
-                                  title: Text(
-                                    '${bank['bankName']} • ${bank['accountNumberMasked']}',
-                                  ),
-                                  subtitle: Text(
-                                    bank['accountName']?.toString() ?? '',
-                                  ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (_banks.isEmpty)
+                            const Text(
+                              'Chưa có tài khoản liên kết. Hãy thêm ngân hàng trước khi rút tiền.',
+                            ),
+                          for (final bank in _banks)
+                            if (manageBanks)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                  Icons.account_balance_outlined,
                                 ),
-                            const SizedBox(height: 14),
-                            _bankActions(theme, manageBanks),
-                          ],
-                        ),
+                                title: Text(
+                                  bank['bankName']?.toString() ?? 'Ngân hàng',
+                                ),
+                                subtitle: Text(
+                                  bank['accountNumberMasked']?.toString() ?? '',
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'Bỏ liên kết',
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: _busy ? null : () => _unlink(bank),
+                                ),
+                              )
+                            else
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: _recipientLogo(bank),
+                                enabled: !_busy,
+                                selected: _selected == bank['id'].toString(),
+                                trailing:
+                                    _banks.length > 1 &&
+                                        _selected == bank['id'].toString()
+                                    ? const Icon(Icons.check_rounded)
+                                    : null,
+                                onTap: _busy
+                                    ? null
+                                    : () async {
+                                        final id = bank['id'].toString();
+                                        setState(() {
+                                          _selected = id;
+                                          _pendingIdempotency = null;
+                                        });
+                                        await WithdrawalSelection.remember(
+                                          _walletCode,
+                                          id,
+                                        );
+                                      },
+                                title: Text(
+                                  '${bank['bankName']} • ${bank['accountNumberMasked']}',
+                                ),
+                                subtitle: Text(
+                                  bank['accountName']?.toString() ?? '',
+                                ),
+                              ),
+                          const SizedBox(height: 14),
+                          _bankActions(theme, manageBanks),
+                        ],
                       ),
                     ),
                   ),
@@ -393,11 +433,12 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.next,
                       inputFormatters: const [VndInputFormatter()],
-                      decoration: _fieldDecoration(
-                        theme,
+                      style: vndFieldStyle,
+                      decoration: vndDecoration(
+                        context,
                         'Số tiền rút',
-                        Icons.payments_outlined,
-                      ).copyWith(hintText: '300.000', suffixText: 'VND'),
+                        hint: '300.000',
+                      ),
                       onChanged: (_) => _pendingIdempotency = null,
                     ),
                     const SizedBox(height: 16),
@@ -454,6 +495,18 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
       ),
     );
     if (mounted) await _load();
+  }
+
+  Widget _recipientLogo(Map<String, dynamic> account) {
+    final bank =
+        bankByBin(account['bankBin']?.toString()) ??
+        bankByName(account['bankName']?.toString());
+    return bank == null
+        ? const SizedBox.square(
+            dimension: 44,
+            child: Icon(Icons.account_balance_outlined),
+          )
+        : BankLogo(bank: bank, size: 44);
   }
 }
 
@@ -658,22 +711,8 @@ class WithdrawalOtpScreen extends StatefulWidget {
 }
 
 class _WithdrawalOtpScreenState extends State<WithdrawalOtpScreen> {
-  final _otp = TextEditingController();
   bool _busy = false;
-  bool _resending = false;
-  late Map<String, dynamic> _data;
-
-  @override
-  void initState() {
-    super.initState();
-    _data = widget.prepared;
-  }
-
-  @override
-  void dispose() {
-    _otp.dispose();
-    super.dispose();
-  }
+  Map<String, dynamic> get _data => widget.prepared;
 
   String get _txId => _data['transactionId'].toString();
 
@@ -708,37 +747,7 @@ class _WithdrawalOtpScreenState extends State<WithdrawalOtpScreen> {
     } on ApiException catch (e) {
       _message(e.message);
     } catch (_) {
-      _message('Không xác thực được giao dịch. Hãy kiểm tra trạng thái.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _resend() async {
-    if (_resending) return;
-    setState(() => _resending = true);
-    try {
-      final result = await AppServices.withdrawal.resendOtp(_txId);
-      if (!mounted) return;
-      setState(() => _data = result);
-      _message('Đã tạo lại yêu cầu Smart OTP.');
-    } on ApiException catch (e) {
-      _message(e.message);
-    } finally {
-      if (mounted) setState(() => _resending = false);
-    }
-  }
-
-  Future<void> _refresh() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final result = await AppServices.withdrawal.get(_txId);
-      if (!mounted) return;
-      setState(() => _data = result);
-      _finish(result);
-    } on ApiException catch (e) {
-      _message(e.message);
+      _message('Chưa xác định được kết quả. Hãy kiểm tra lịch sử giao dịch.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -808,24 +817,16 @@ class _WithdrawalOtpScreenState extends State<WithdrawalOtpScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _busy ? null : _confirm,
-            child: _busy
-                ? const CircularProgressIndicator()
-                : const Text('Xác thực rút tiền'),
-          ),
-          TextButton(
-            onPressed: _resending ? null : _resend,
-            child: Text(_resending ? 'Đang làm mới...' : 'Làm mới Smart OTP'),
-          ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _refresh,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Kiểm tra trạng thái'),
-          ),
-          TextButton(
-            onPressed: _busy ? null : _cancel,
-            child: const Text('Hủy yêu cầu rút tiền'),
+          TransactionActionRow(
+            secondaryLabel: 'Hủy yêu cầu',
+            onSecondary: _busy ? null : _cancel,
+            onPrimary: _busy ? null : _confirm,
+            primary: _busy
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Xác thực rút tiền', textAlign: TextAlign.center),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -846,6 +847,13 @@ class _WithdrawalResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final id = data['transactionId']?.toString();
+    void goHome() {
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const TabbarScreen()),
+        (_) => false,
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Kết quả rút tiền')),
       body: SafeArea(
@@ -884,10 +892,11 @@ class _WithdrawalResultScreen extends StatelessWidget {
               style: TextStyle(color: Colors.deepPurple),
             ),
             const SizedBox(height: 24),
-            if (id != null)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.receipt_long),
-                onPressed: () => Navigator.push(
+            if (id != null && id.isNotEmpty)
+              TransactionActionRow(
+                secondaryLabel: 'Xem biên lai',
+                secondaryIcon: Icons.receipt_long,
+                onSecondary: () => Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => TransactionReceiptScreen(
@@ -905,16 +914,17 @@ class _WithdrawalResultScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                label: const Text('Xem biên lai'),
+                onPrimary: goHome,
+                primary: const Text(
+                  'Về trang chủ',
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              FilledButton(
+                onPressed: goHome,
+                child: const Text('Về trang chủ'),
               ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const TabbarScreen()),
-                    (_) => false,
-                  ),
-              child: const Text('Về trang chủ'),
-            ),
           ],
         ),
       ),

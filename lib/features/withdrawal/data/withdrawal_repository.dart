@@ -10,7 +10,7 @@ class WithdrawalRepository {
   Future<List<Map<String, dynamic>>> linkedBanks() async {
     try {
       final response = await api.dio.get<Map<String, dynamic>>('/linked-bank-accounts');
-      final rows = (response.data?['data'] as List? ?? const []);
+      final rows = response.data?['data'] as List;
       return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (e) {
       throw ApiClient.mapError(e);

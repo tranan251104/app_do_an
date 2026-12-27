@@ -1,9 +1,9 @@
-import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'dart:math' as math;
 
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/navigator_widget/service_search.dart';
 import 'package:app_do_an/navigator/navigator_widget/service_menu.dart';
@@ -100,220 +100,6 @@ class _HomeTabbarState extends State<HomeTabbar> {
     {"icon": Icons.flight, "label": "Vietnam Airlines"},
     {"icon": Icons.local_cafe, "label": "The Coffee House"},
   ];
-
-  static const _serviceCategories = {
-    "Mua sắm": (
-      subtitle:
-          "Các tiện ích mua sắm độc lập của AnPay. Những dịch vụ con của các nhóm cũ vẫn được giữ nguyên ở đúng nhóm của chúng.",
-      services: [
-        ServiceCategoryItem(
-          label: "Siêu thị & cửa hàng",
-          icon: Icons.storefront,
-          description:
-              "Thanh toán và sử dụng các tiện ích dành cho hệ thống siêu thị, cửa hàng bán lẻ liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Thương mại điện tử",
-          icon: Icons.shopping_cart,
-          description:
-              "Các tiện ích thanh toán dành cho nền tảng mua sắm trực tuyến liên kết với AnPay.",
-        ),
-        ServiceCategoryItem(
-          label: "Voucher mua sắm",
-          icon: Icons.card_giftcard,
-          description:
-              "Khám phá và sử dụng voucher mua sắm từ các đối tác bán lẻ.",
-        ),
-        ServiceCategoryItem(
-          label: "Thanh toán tại quầy",
-          icon: Icons.point_of_sale,
-          description:
-              "Tiện ích thanh toán tại cửa hàng hoặc điểm bán thuộc hệ thống đối tác.",
-        ),
-      ],
-    ),
-    "Ăn uống": (
-      subtitle:
-          "Nhóm tiện ích dành riêng cho ăn uống, không lấy các dịch vụ con từ Viễn thông, Hóa đơn, Giải trí hay Du lịch ra ngoài.",
-      services: [
-        ServiceCategoryItem(
-          label: "Đặt món",
-          icon: Icons.delivery_dining,
-          description:
-              "Tìm và đặt món từ các nhà hàng, quán ăn và đối tác giao đồ ăn liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Đặt bàn",
-          icon: Icons.table_restaurant,
-          description:
-              "Đặt bàn trước tại nhà hàng hoặc quán ăn thuộc hệ thống đối tác.",
-        ),
-        ServiceCategoryItem(
-          label: "Cà phê & đồ uống",
-          icon: Icons.local_cafe,
-          description:
-              "Tiện ích dành cho chuỗi cà phê, trà sữa và cửa hàng đồ uống.",
-        ),
-        ServiceCategoryItem(
-          label: "Ưu đãi ẩm thực",
-          icon: Icons.local_offer,
-          description:
-              "Tổng hợp chương trình ưu đãi và voucher dành riêng cho ăn uống.",
-        ),
-      ],
-    ),
-    "Giáo dục": (
-      subtitle:
-          "Các dịch vụ giáo dục bổ sung. Mục Học phí hiện có vẫn nằm trong Hóa đơn và không bị đưa ra đây.",
-      services: [
-        ServiceCategoryItem(
-          label: "Khóa học trực tuyến",
-          icon: Icons.laptop_chromebook,
-          description:
-              "Khám phá các khóa học trực tuyến từ nền tảng đào tạo liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Sách & học liệu",
-          icon: Icons.menu_book,
-          description:
-              "Mua sách, giáo trình và học liệu số từ các nhà cung cấp đối tác.",
-        ),
-        ServiceCategoryItem(
-          label: "Luyện thi",
-          icon: Icons.quiz,
-          description:
-              "Các gói luyện thi, ngân hàng câu hỏi và dịch vụ ôn tập trực tuyến.",
-        ),
-        ServiceCategoryItem(
-          label: "Chứng chỉ kỹ năng",
-          icon: Icons.workspace_premium,
-          description:
-              "Đăng ký các chương trình đào tạo và chứng chỉ kỹ năng từ đối tác.",
-        ),
-      ],
-    ),
-    "Y tế": (
-      subtitle:
-          "Nhóm tiện ích chăm sóc sức khỏe và y tế độc lập, tách biệt với mục Mua bảo hiểm hiện có.",
-      services: [
-        ServiceCategoryItem(
-          label: "Đặt lịch khám",
-          icon: Icons.calendar_month,
-          description:
-              "Đặt lịch khám tại bệnh viện, phòng khám hoặc cơ sở y tế liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Gói khám sức khỏe",
-          icon: Icons.medical_services,
-          description:
-              "Đăng ký các gói khám tổng quát hoặc chuyên khoa từ đối tác y tế.",
-        ),
-        ServiceCategoryItem(
-          label: "Xét nghiệm tại nhà",
-          icon: Icons.science,
-          description:
-              "Đặt dịch vụ lấy mẫu hoặc xét nghiệm tại nhà từ đơn vị liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Nhà thuốc",
-          icon: Icons.local_pharmacy,
-          description:
-              "Tiện ích mua sắm và thanh toán tại các nhà thuốc đối tác.",
-        ),
-      ],
-    ),
-    "Giao thông": (
-      subtitle:
-          "Các tiện ích giao thông thường ngày. Vé máy bay, tàu, xe khách, taxi và thuê xe vẫn giữ nguyên trong Du lịch, đi lại.",
-      services: [
-        ServiceCategoryItem(
-          label: "Thu phí không dừng",
-          icon: Icons.toll,
-          description:
-              "Quản lý hoặc nạp tiền cho dịch vụ thu phí giao thông không dừng.",
-          action: ServiceCategoryAction.toll,
-        ),
-        ServiceCategoryItem(
-          label: "Phí đỗ xe",
-          icon: Icons.local_parking,
-          description:
-              "Thanh toán phí gửi xe tại các bãi đỗ và điểm đỗ liên kết.",
-        ),
-        ServiceCategoryItem(
-          label: "Cứu hộ phương tiện",
-          icon: Icons.car_repair,
-          description:
-              "Kết nối dịch vụ cứu hộ và hỗ trợ phương tiện trên đường.",
-        ),
-        ServiceCategoryItem(
-          label: "Sạc xe điện",
-          icon: Icons.ev_station,
-          description:
-              "Tìm điểm sạc và thanh toán dịch vụ sạc xe điện tại đối tác hỗ trợ.",
-        ),
-      ],
-    ),
-    "Quyên góp": (
-      subtitle:
-          "Các chương trình đóng góp cộng đồng được tổ chức thành một nhóm dịch vụ riêng.",
-      services: [
-        ServiceCategoryItem(
-          label: "Hỗ trợ trẻ em",
-          icon: Icons.child_care,
-          description:
-              "Đóng góp cho các chương trình hỗ trợ trẻ em có hoàn cảnh khó khăn.",
-        ),
-        ServiceCategoryItem(
-          label: "Cứu trợ thiên tai",
-          icon: Icons.warning,
-          description:
-              "Ủng hộ các chương trình cứu trợ và phục hồi sau thiên tai.",
-        ),
-        ServiceCategoryItem(
-          label: "Y tế cộng đồng",
-          icon: Icons.favorite_border,
-          description:
-              "Đóng góp cho chương trình y tế và chăm sóc sức khỏe cộng đồng.",
-        ),
-        ServiceCategoryItem(
-          label: "Bảo vệ môi trường",
-          icon: Icons.eco,
-          description:
-              "Ủng hộ các hoạt động bảo vệ môi trường và phát triển bền vững.",
-        ),
-      ],
-    ),
-    "Dịch vụ số": (
-      subtitle:
-          "Nhóm tiện ích công nghệ số mới, không trùng với Internet/TV hay các gói viễn thông hiện có.",
-      services: [
-        ServiceCategoryItem(
-          label: "Lưu trữ đám mây",
-          icon: Icons.cloud_queue,
-          description:
-              "Đăng ký và thanh toán các gói lưu trữ đám mây từ đối tác.",
-        ),
-        ServiceCategoryItem(
-          label: "Phần mềm",
-          icon: Icons.apps,
-          description:
-              "Mua hoặc gia hạn phần mềm và dịch vụ số dành cho cá nhân.",
-        ),
-        ServiceCategoryItem(
-          label: "Tên miền & Hosting",
-          icon: Icons.language,
-          description:
-              "Đăng ký hoặc gia hạn tên miền, hosting và dịch vụ website.",
-        ),
-        ServiceCategoryItem(
-          label: "Chữ ký số",
-          icon: Icons.edit,
-          description:
-              "Đăng ký và gia hạn dịch vụ chữ ký số từ nhà cung cấp liên kết.",
-        ),
-      ],
-    ),
-  };
 
   bool _isHidden = true;
   int _walletBalance = 0;
@@ -641,6 +427,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
                   ),
                   title: const Text('Chi tiêu tháng này'),
                   subtitle: const Text('Xem thống kê thu – chi'),
+                  titleAlignment: ListTileTitleAlignment.center,
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () =>
                       _openWalletScreen(const TransactionStatisticsScreen()),
@@ -750,17 +537,13 @@ class _HomeTabbarState extends State<HomeTabbar> {
           category: 'Du lịch, đi lại',
           onOpen: () => _openSearchScreen(TravelScreen.serviceScreen(item)),
         ),
-      for (final category in _serviceCategories.entries)
+      for (final category in serviceCategories.entries)
         for (final service in category.value.services)
           ServiceSearchEntry(
             label: service.label,
             icon: service.icon,
             category: category.key,
-            onOpen: () => ServiceCategoryScreen.openService(
-              context,
-              category.key,
-              service,
-            ),
+            onOpen: () => _openSearchScreen(service.screen()),
           ),
       for (final category in financialCategories.entries)
         for (final product in FinancialProductCatalog.forType(category.key))
@@ -793,13 +576,13 @@ class _HomeTabbarState extends State<HomeTabbar> {
         context,
         MaterialPageRoute(
           builder: (_) => GenericPackageScreen(
-            title: "Thanh toán $label",
+            title: label,
             providers: [label],
             packagesByProvider: {label: partnerPackages},
             showProviderPicker: false,
             packageLabel:
                 AppData.partnerItemLabels[label] ?? "Chọn gói hoặc dịch vụ",
-            searchHint: "Tìm trong danh mục $label",
+            searchHint: "Tìm kiếm",
             actionLabel: "Xem chi tiết",
             itemUnit: "lựa chọn",
             selectionLabel: "Lựa chọn",
@@ -810,7 +593,7 @@ class _HomeTabbarState extends State<HomeTabbar> {
       return;
     }
 
-    final category = _serviceCategories[label];
+    final category = serviceCategories[label];
     if (category != null) {
       await _openLevelOneService(
         title: label,
@@ -928,52 +711,43 @@ class _HomeTabbarState extends State<HomeTabbar> {
       'partnersOnly': partnersOnly,
     });
     final items = partnersOnly ? _allPartnerItems : _serviceItems;
-    var query = '';
-    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (context) => StatefulBuilder(
-          builder: (context, setCatalogState) {
-            final visibleItems = items.where(
-              (item) => (item['label'] as String).toLowerCase().contains(query),
-            );
-            return Scaffold(
-              appBar: AppBar(
-                title: Text(partnersOnly ? 'Tất cả đối tác' : 'Tất cả dịch vụ'),
-                centerTitle: true,
+    FocusScope.of(context).unfocus();
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Text(
+                  partnersOnly ? 'Tất cả đối tác' : 'Tất cả dịch vụ',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-              body: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: AnPaySearchField(
-                      onChanged: (value) => setCatalogState(
-                        () => query = value.trim().toLowerCase(),
+              Expanded(
+                child: ServiceMenu(
+                  items: [
+                    for (final item in items)
+                      (
+                        icon: item['icon'] as IconData,
+                        label: item['label'] as String,
+                        onTap: () => Navigator.of(sheetContext).pop(item),
                       ),
-                      hintText: partnersOnly
-                          ? 'Tìm kiếm đối tác'
-                          : 'Tìm kiếm dịch vụ',
-                    ),
-                  ),
-                  Expanded(
-                    child: visibleItems.isEmpty
-                        ? const Center(
-                            child: Text('Không tìm thấy kết quả phù hợp.'),
-                          )
-                        : ServiceMenu(
-                            items: [
-                              for (final item in visibleItems)
-                                (
-                                  icon: item['icon'] as IconData,
-                                  label: item['label'] as String,
-                                  onTap: () => Navigator.of(context).pop(item),
-                                ),
-                            ],
-                          ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
+            ],
+          ),
         ),
       ),
     );
@@ -1004,10 +778,14 @@ class _HomeTabbarState extends State<HomeTabbar> {
           },
           child: Column(
             children: [
-              CircleAvatar(
-                backgroundColor: colors.primaryContainer,
-                radius: 26,
-                child: Icon(item["icon"], color: colors.onPrimaryContainer),
+              ProviderLogo(
+                item['label'] as String,
+                size: 52,
+                fallback: CircleAvatar(
+                  backgroundColor: colors.primaryContainer,
+                  radius: 26,
+                  child: Icon(item["icon"], color: colors.onPrimaryContainer),
+                ),
               ),
               const SizedBox(height: 6),
               Text(

@@ -1,6 +1,7 @@
 import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart' show ProviderDropdown;
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
@@ -94,7 +95,10 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title), centerTitle: true),
+      appBar: AppBar(
+        title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        centerTitle: true,
+      ),
       body: Column(
         children: [
           Expanded(
@@ -109,37 +113,22 @@ class _GenericPackageScreenState extends State<GenericPackageScreen> {
                       style: theme.textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      widget.providerLabel,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: widget.providers.map((p) {
-                        final isSelected = _selectedProvider == p;
-                        return ChoiceChip(
-                          label: Text(p),
-                          selected: isSelected,
-                          onSelected: (val) {
-                            if (!val) return;
-                            AppLogger.action('SERVICE provider selected', {
-                              'screen': widget.title,
-                              'provider': p,
-                            });
-                            _searchController.clear();
-                            setState(() {
-                              _selectedProvider = p;
-                              _selectedPackage = null;
-                              _searchQuery = '';
-                            });
-                          },
-                          selectedColor: colors.primary,
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : Colors.black,
-                          ),
-                        );
-                      }).toList(),
+                    ProviderDropdown(
+                      label: widget.providerLabel,
+                      value: _selectedProvider,
+                      providers: widget.providers,
+                      onSelected: (value) {
+                        AppLogger.action('SERVICE provider selected', {
+                          'screen': widget.title,
+                          'provider': value,
+                        });
+                        _searchController.clear();
+                        setState(() {
+                          _selectedProvider = value;
+                          _selectedPackage = null;
+                          _searchQuery = '';
+                        });
+                      },
                     ),
                     const SizedBox(height: 24),
                   ],

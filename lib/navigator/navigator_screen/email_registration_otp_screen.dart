@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'dart:async';
 
 import 'package:app_do_an/core/app_services.dart';
@@ -195,11 +196,7 @@ class _EmailRegistrationOtpScreenState
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Xác minh email'),
-          centerTitle: true,
-        ),
+        appBar: authAppBar(context, title: 'Xác minh email'),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

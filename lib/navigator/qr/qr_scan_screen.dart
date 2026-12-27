@@ -252,112 +252,110 @@ class _QRScanScreenState extends State<QRScanScreen>
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(
-                        color: Colors.black,
-                        child: MobileScanner(
-                          controller: _controller,
-                          fit: BoxFit.cover,
-                          onDetect: (capture) {
-                            if (_isGlobalProcessing ||
-                                _isScanned ||
-                                _isCooldown ||
-                                _pickingImage) {
-                              return;
-                            }
-                            for (final barcode in capture.barcodes) {
-                              if (barcode.rawValue case final code?) {
-                                _handleScan(code);
-                                break;
+                child: FractionallySizedBox(
+                  widthFactor: 0.72,
+                  heightFactor: 0.68,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(
+                          color: Colors.black,
+                          child: MobileScanner(
+                            controller: _controller,
+                            fit: BoxFit.cover,
+                            onDetect: (capture) {
+                              if (_isGlobalProcessing ||
+                                  _isScanned ||
+                                  _isCooldown ||
+                                  _pickingImage) {
+                                return;
                               }
-                            }
-                          },
-                          placeholderBuilder: (_, _) => const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                          ),
-                          errorBuilder: (context, error, _) {
-                            final denied =
-                                error.errorCode ==
-                                MobileScannerErrorCode.permissionDenied;
-                            return ColoredBox(
-                              color: theme.colorScheme.surfaceContainerLowest,
-                              child: Center(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                        Icons.no_photography_outlined,
-                                        size: 32,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        denied
-                                            ? 'Cho phép truy cập camera'
-                                            : 'Không mở được camera',
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        denied
-                                            ? 'Bạn có thể bật quyền camera cho AnPay trong Cài đặt, rồi thử lại.'
-                                            : 'Vui lòng thử mở lại trình quét mã.',
-                                        textAlign: TextAlign.center,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      OutlinedButton(
-                                        onPressed: _startScanner,
-                                        child: const Text('Thử lại'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              for (final barcode in capture.barcodes) {
+                                if (barcode.rawValue case final code?) {
+                                  _handleScan(code);
+                                  break;
+                                }
+                              }
+                            },
+                            placeholderBuilder: (_, _) => const Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                      ValueListenableBuilder(
-                        valueListenable: _controller,
-                        builder: (_, state, _) =>
-                            state.isRunning && state.error == null
-                            ? IgnorePointer(
+                            ),
+                            errorBuilder: (context, error, _) {
+                              final denied =
+                                  error.errorCode ==
+                                  MobileScannerErrorCode.permissionDenied;
+                              return ColoredBox(
+                                color: theme.colorScheme.surfaceContainerLowest,
                                 child: Center(
-                                  child: FractionallySizedBox(
-                                    widthFactor: 0.72,
-                                    heightFactor: 0.68,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: Colors.white,
-                                          width: 2,
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          Icons.no_photography_outlined,
+                                          size: 32,
+                                          color: theme.colorScheme.primary,
                                         ),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          denied
+                                              ? 'Cho phép truy cập camera'
+                                              : 'Không mở được camera',
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.titleMedium,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          denied
+                                              ? 'Bạn có thể bật quyền camera cho AnPay trong Cài đặt, rồi thử lại.'
+                                              : 'Vui lòng thử mở lại trình quét mã.',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        OutlinedButton(
+                                          onPressed: _startScanner,
+                                          child: const Text('Thử lại'),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      if (_isScanned)
-                        const ColoredBox(
-                          color: Colors.black45,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
+                              );
+                            },
                           ),
                         ),
-                    ],
+                        ValueListenableBuilder(
+                          valueListenable: _controller,
+                          builder: (_, state, _) =>
+                              state.isRunning && state.error == null
+                              ? IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        if (_isScanned)
+                          const ColoredBox(
+                            color: Colors.black45,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

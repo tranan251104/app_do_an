@@ -1,7 +1,7 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
@@ -118,7 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final date = _selectedDate;
 
     return Scaffold(
-      appBar: anPayAppBar(context, title: 'Thiết lập tài khoản'),
+      appBar: authAppBar(context, title: 'Thiết lập tài khoản'),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())

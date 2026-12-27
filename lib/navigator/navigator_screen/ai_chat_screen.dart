@@ -166,30 +166,34 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
               ),
             ),
-          const Divider(height: 1),
-          ColoredBox(
-            color: colors.surfaceContainerLowest,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 6, 6),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: colors.outlineVariant),
+                ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _textController,
-                        decoration: InputDecoration(
-                          hintText: 'Nhập tin nhắn…',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          filled: true,
-                          fillColor: colors.surfaceContainerHigh,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
+                        minLines: 2,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        decoration: const InputDecoration(
+                          hintText: 'Hỏi trợ lý AnPay…',
+                          isCollapsed: true,
+                          filled: false,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                         ),
                         onSubmitted: (_) => _sendMessage(),
                       ),
@@ -197,12 +201,20 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     const SizedBox(width: 8),
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: _textController,
-                      builder: (context, value, child) => FilledButton(
-                        onPressed: _isLoading || value.text.trim().isEmpty
-                            ? null
-                            : _sendMessage,
-                        child: const Text('Gửi'),
-                      ),
+                      builder: (context, value, child) {
+                        if (value.text.trim().isEmpty) {
+                          return const SizedBox(width: 48, height: 48);
+                        }
+                        return IconButton.filled(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          tooltip: 'Gửi tin nhắn',
+                          onPressed: _isLoading ? null : _sendMessage,
+                          icon: const Icon(Icons.send_rounded),
+                        );
+                      },
                     ),
                   ],
                 ),

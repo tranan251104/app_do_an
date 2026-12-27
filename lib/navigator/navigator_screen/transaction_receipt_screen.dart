@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
+import 'package:app_do_an/navigator/navigator_widget/image_export_actions.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:gal/gal.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -74,19 +76,20 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (bytes == null) throw StateError('Could not render receipt');
-      final name =
-          'AnPay-bien-lai-${DateTime.now().millisecondsSinceEpoch}.png';
-      final file = XFile.fromData(
-        bytes.buffer.asUint8List(),
-        name: name,
-        mimeType: 'image/png',
-      );
-      if (share || _mobile) {
+      final baseName =
+          'AnPay-bien-lai-${DateTime.now().millisecondsSinceEpoch}';
+      final name = '$baseName.png';
+      final png = Uint8List.sublistView(bytes);
+      final file = XFile.fromData(png, name: name, mimeType: 'image/png');
+      if (share) {
         await Share.shareXFiles(
           [file],
           subject: 'Biên lai AnPay',
           sharePositionOrigin: origin,
         );
+      } else if (_mobile) {
+        await Gal.putImageBytes(png, name: baseName);
+        _notify('Đã lưu biên lai vào thư viện ảnh.');
       } else if (kIsWeb) {
         await file.saveTo(name);
       } else {
@@ -102,22 +105,28 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
         );
         if (location == null) return;
         await file.saveTo(location.path);
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Đã lưu biên lai.')));
-        }
+        _notify('Đã lưu biên lai.');
       }
+    } on GalException catch (error) {
+      _notify(switch (error.type) {
+        GalExceptionType.permissionDenied =>
+          'Hãy cho phép AnPay lưu ảnh trong phần cài đặt của thiết bị.',
+        GalExceptionType.notEnoughSpace =>
+          'Thiết bị không đủ dung lượng để lưu ảnh.',
+        _ => 'Không lưu được biên lai. Vui lòng thử lại.',
+      });
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Không xuất được biên lai. Vui lòng thử lại.'),
-          ),
-        );
-      }
+      _notify('Không xuất được biên lai. Vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _notify(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -195,11 +204,11 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'AnPay',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.purple,
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w900,
                         fontSize: 28,
                       ),
@@ -296,44 +305,12 @@ class _TransactionReceiptScreenState extends State<TransactionReceiptScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_mobile)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Chọn ứng dụng nhận hoặc tùy chọn lưu trong bảng chia sẻ.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  if (!_mobile)
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _export(share: false),
-                      icon: const Icon(Icons.download),
-                      label: const Text('Lưu ảnh'),
-                    ),
-                  if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux)
-                    FilledButton.icon(
-                      onPressed: _busy ? null : () => _export(share: true),
-                      icon: _busy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.ios_share),
-                      label: Text(_mobile ? 'Lưu / chia sẻ ảnh' : 'Chia sẻ'),
-                    ),
-                ],
-              ),
-            ],
+          child: ImageExportActions(
+            saveLabel: 'Lưu ảnh',
+            shareLabel: 'Chia sẻ ảnh',
+            showShare: kIsWeb || defaultTargetPlatform != TargetPlatform.linux,
+            onSave: _busy ? null : () => _export(share: false),
+            onShare: _busy ? null : () => _export(share: true),
           ),
         ),
       ),

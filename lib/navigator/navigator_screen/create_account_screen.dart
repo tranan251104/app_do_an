@@ -7,7 +7,7 @@ import 'package:app_do_an/navigator/navigator_screen/backend_phone_otp_screen.da
 import 'package:app_do_an/navigator/navigator_screen/email_registration_otp_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -134,7 +134,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: anPayAppBar(context, title: 'Tạo tài khoản'),
+      appBar: authAppBar(context, title: 'Tạo tài khoản'),
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),

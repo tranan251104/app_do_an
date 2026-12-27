@@ -5,7 +5,7 @@ import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart
 import 'package:app_do_an/navigator/navigator_screen/reset_password_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
@@ -79,7 +79,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: anPayAppBar(context, title: 'Khôi phục mật khẩu'),
+        appBar: authAppBar(context, title: 'Khôi phục mật khẩu'),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
