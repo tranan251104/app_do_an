@@ -5,7 +5,7 @@ import 'package:app_do_an/features/auth/data/phone_otp_models.dart';
 import 'package:app_do_an/navigator/navigator_screen/forgot_password_screen.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:app_do_an/navigator/navigator_widget/input_widget.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_actions.dart';
 import 'package:flutter/material.dart';
@@ -159,7 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: anPayAppBar(context, title: 'Đăng nhập'),
+      appBar: authAppBar(context, title: 'Đăng nhập'),
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),

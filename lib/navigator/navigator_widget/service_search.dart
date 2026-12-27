@@ -1,4 +1,5 @@
 import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 
 String _normalizeServiceQuery(String value) {
@@ -89,9 +90,13 @@ class _ServiceSearchState extends State<ServiceSearch> {
             ),
           for (final result in results)
             ListTile(
-              leading: Icon(result.icon, color: colors.primary),
+              leading: ProviderLogo(
+                result.label,
+                fallback: Icon(result.icon, color: colors.primary),
+              ),
               title: Text(result.label),
               subtitle: result.category == null ? null : Text(result.category!),
+              titleAlignment: ListTileTitleAlignment.center,
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 FocusScope.of(context).unfocus();

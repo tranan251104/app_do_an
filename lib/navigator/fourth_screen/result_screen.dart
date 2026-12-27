@@ -45,6 +45,7 @@ class TransactionResultScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
@@ -85,46 +86,60 @@ class TransactionResultScreen extends StatelessWidget {
                 'Số dư ví AnPay đã được ghi nhận. Ngân hàng không nhận tiền thật.',
               ),
             ],
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TransactionReceiptScreen(
-                    transactionId: transactionId,
-                    data: {
-                      'status': 'COMPLETED',
-                      'direction': 'OUT',
-                      'amount': amount,
-                      'counterpartyName': accountName,
-                      'bankName': bankName,
-                      'displayTime': time,
-                      'simulated': isSimulation,
-                      if (reference != null) 'providerReference': reference,
-                    },
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TransactionReceiptScreen(
+                      transactionId: transactionId,
+                      data: {
+                        'status': 'COMPLETED',
+                        'direction': 'OUT',
+                        'amount': amount,
+                        'counterpartyName': accountName,
+                        'bankName': bankName,
+                        'displayTime': time,
+                        'simulated': isSimulation,
+                        if (reference != null) 'providerReference': reference,
+                      },
+                    ),
                   ),
                 ),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Xem biên nhận'),
               ),
-              icon: const Icon(Icons.receipt_long_outlined),
-              label: const Text('Xem biên nhận'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                AppLogger.action('TRANSACTION RESULT home pressed', {
-                  'amount': amount,
-                  'simulation': isSimulation,
-                });
-                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const TabbarScreen()),
-                  (_) => false,
-                );
-              },
-              child: const Text('Về trang chủ'),
-            ),
-            TextButton(
-              onPressed: () => context.go('/transfer'),
-              child: const Text('Tiếp tục chuyển tiền'),
-            ),
-          ],
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: () {
+                  AppLogger.action('TRANSACTION RESULT home pressed', {
+                    'amount': amount,
+                    'simulation': isSimulation,
+                  });
+                  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const TabbarScreen()),
+                    (_) => false,
+                  );
+                },
+                child: const Text('Về trang chủ'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: () =>
+                    context.go('/tabbar/transfer', extra: transactionId),
+                child: const Text('Tiếp tục chuyển tiền'),
+              ),
+            ],
+          ),
         ),
       ),
     );

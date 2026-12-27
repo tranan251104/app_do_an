@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/app_services.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/features/smart_otp/data/smart_otp_repository.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
@@ -123,10 +124,7 @@ class _SmartOtpOnboardingScreenState extends State<SmartOtpOnboardingScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('AnPay Smart OTP'),
-        ),
+        appBar: authAppBar(context, title: 'Smart OTP'),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(24),

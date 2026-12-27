@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 
 typedef ServiceMenuItem = ({IconData icon, String label, VoidCallback onTap});
@@ -40,11 +41,15 @@ class ServiceMenu extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircleAvatar(
-                      radius: 21,
-                      backgroundColor: colors.primaryContainer,
-                      foregroundColor: colors.onPrimaryContainer,
-                      child: Icon(item.icon, size: 22),
+                    ProviderLogo(
+                      item.label,
+                      size: 42,
+                      fallback: CircleAvatar(
+                        radius: 21,
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        child: Icon(item.icon, size: 22),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(

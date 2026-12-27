@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/service/app_data.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
@@ -77,19 +78,24 @@ class GenericTravelResultScreen extends StatelessWidget {
           elevation: 0,
           color: theme.colorScheme.surfaceContainerLowest,
           child: ListTile(
-            leading: CircleAvatar(
-              child: Icon(switch (type) {
-                'plane' => Icons.flight_outlined,
-                'train' => Icons.train_outlined,
-                'bus' => Icons.directions_bus_outlined,
-                _ => Icons.directions_car_outlined,
-              }),
+            leading: ProviderLogo(
+              trip.brand,
+              size: 40,
+              fallback: CircleAvatar(
+                child: Icon(switch (type) {
+                  'plane' => Icons.flight_outlined,
+                  'train' => Icons.train_outlined,
+                  'bus' => Icons.directions_bus_outlined,
+                  _ => Icons.directions_car_outlined,
+                }),
+              ),
             ),
             title: Text('${trip.time} • ${trip.brand}'),
             subtitle: Text(
               '${trip.type}\n${formatWalletAmount(trip.price)} / khách',
             ),
             isThreeLine: true,
+            titleAlignment: ListTileTitleAlignment.center,
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               AppLogger.action('TRAVEL trip selected', {

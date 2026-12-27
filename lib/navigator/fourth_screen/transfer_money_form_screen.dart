@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
 import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
@@ -369,19 +370,8 @@ class _TransferMoneyFormScreenState extends State<TransferMoneyFormScreen> {
               enabled: !_isLoading,
               keyboardType: TextInputType.number,
               inputFormatters: const [VndInputFormatter()],
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w800,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Số tiền chuyển',
-                hintText: '0',
-                suffixText: '₫',
-                filled: true,
-                fillColor: colors.surfaceContainerLowest,
-                border: border,
-                enabledBorder: border,
-              ),
+              style: vndFieldStyle,
+              decoration: vndDecoration(context, 'Số tiền chuyển'),
             ),
             const SizedBox(height: 8),
             Wrap(

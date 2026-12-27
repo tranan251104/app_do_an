@@ -3,6 +3,7 @@ import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/fourth_screen/result_screen.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_transaction_review.dart';
+import 'package:app_do_an/navigator/navigator_widget/transaction_action_row.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:app_do_an/features/smart_otp/presentation/smart_otp_flow.dart';
@@ -160,19 +161,19 @@ class _OtpConfirmScreenState extends State<OtpConfirmScreen> {
               ),
             ],
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _loading ? null : _verifyOtp,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-              child: _loading
+            TransactionActionRow(
+              secondaryLabel: _resending ? 'Đang làm mới…' : 'Làm mới xác thực',
+              onSecondary: _resending || _loading ? null : _resendOtp,
+              onPrimary: _resending || _loading ? null : _verifyOtp,
+              primary: _loading
                   ? const SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Xác thực giao dịch'),
-            ),
-            TextButton(
-              onPressed: _resending ? null : _resendOtp,
-              child: Text(_resending ? 'Đang làm mới…' : 'Làm mới xác thực'),
+                  : const Text(
+                      'Xác thực giao dịch',
+                      textAlign: TextAlign.center,
+                    ),
             ),
           ],
         ),

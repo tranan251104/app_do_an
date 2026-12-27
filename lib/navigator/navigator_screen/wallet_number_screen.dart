@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
-import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'package:app_do_an/navigator/navigator_widget/auth_header.dart';
 import 'package:app_do_an/navigator/service/notification_service.dart';
 import 'package:flutter/material.dart';
@@ -292,7 +292,7 @@ class _WalletNumberScreenState extends State<WalletNumberScreen> {
       ),
     );
     return Scaffold(
-      appBar: anPayAppBar(context, title: 'Thiết lập ví'),
+      appBar: authAppBar(context, title: 'Thiết lập ví'),
       body: SafeArea(
         child: Column(
           children: [

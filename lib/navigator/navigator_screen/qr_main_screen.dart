@@ -1,10 +1,16 @@
+import 'dart:ui' as ui;
+import 'package:app_do_an/navigator/navigator_widget/image_export_actions.dart';
+
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/core/app_services.dart';
 import 'package:app_do_an/core/network/api_exception.dart';
 import 'package:app_do_an/navigator/qr/qr_scan_screen.dart';
 import 'package:app_do_an/navigator/navigator_widget/anpay_app_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 
 class QrMainScreen extends StatefulWidget {
@@ -24,6 +30,61 @@ class QrMainScreenState extends State<QrMainScreen> {
   String _uri = '';
   bool _loading = true;
   bool _sharing = false;
+  bool _saving = false;
+  final _qrCardKey = GlobalKey();
+  String? _readyUri;
+
+  void _onQrRendered(String uri) {
+    if (_readyUri == uri) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _uri == uri && _readyUri != uri) {
+        setState(() => _readyUri = uri);
+      }
+    });
+  }
+
+  Future<void> _saveQr() async {
+    if (_saving || _uri.isEmpty || _readyUri != _uri) return;
+    setState(() => _saving = true);
+    try {
+      final boundary =
+          _qrCardKey.currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final ByteData? bytes;
+      try {
+        bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
+      if (bytes == null) throw StateError('Could not render QR card');
+      await Gal.putImageBytes(
+        Uint8List.sublistView(bytes),
+        name: 'AnPay-QR-${DateTime.now().millisecondsSinceEpoch}',
+      );
+      _notify('Đã lưu khung QR vào thư viện ảnh.');
+    } on GalException catch (error) {
+      _notify(switch (error.type) {
+        GalExceptionType.permissionDenied =>
+          'Hãy cho phép AnPay lưu ảnh trong phần cài đặt của thiết bị.',
+        GalExceptionType.notEnoughSpace =>
+          'Thiết bị không đủ dung lượng để lưu ảnh.',
+        _ => 'Không lưu được ảnh QR. Vui lòng thử lại.',
+      });
+    } catch (_) {
+      _notify('Không lưu được ảnh QR. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _notify(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   Uri get _qrImageUri => Uri.https('api.qrserver.com', '/v1/create-qr-code/', {
     'size': '250x250',
@@ -145,84 +206,100 @@ class QrMainScreenState extends State<QrMainScreen> {
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 12),
-                            Card(
-                              margin: EdgeInsets.zero,
-                              elevation: 0,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerLowest,
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Column(
-                                  children: [
-                                    const Text(
-                                      'ANPAY',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 22,
-                                        color: Colors.purple,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    if (_uri.isNotEmpty)
-                                      Container(
-                                        width: 260,
-                                        height: 260,
-                                        padding: const EdgeInsets.all(10),
-                                        color: Colors.white,
-                                        child: Image.network(
-                                          _qrImageUri.toString(),
-                                          errorBuilder: (_, _, _) =>
-                                              const Center(
-                                                child: Text(
-                                                  'Không tải được ảnh QR.',
-                                                  textAlign: TextAlign.center,
-                                                ),
-                                              ),
+                            RepaintBoundary(
+                              key: _qrCardKey,
+                              child: Card(
+                                margin: EdgeInsets.zero,
+                                elevation: 0,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerLowest,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'ANPAY',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 22,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                       ),
-                                    const SizedBox(height: 20),
-                                    Text(
-                                      _displayName.toUpperCase(),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 18,
+                                      const SizedBox(height: 24),
+                                      if (_uri.isNotEmpty)
+                                        Container(
+                                          width: 260,
+                                          height: 260,
+                                          padding: const EdgeInsets.all(10),
+                                          color: Colors.white,
+                                          child: Image.network(
+                                            _qrImageUri.toString(),
+                                            frameBuilder: (_, child, frame, _) {
+                                              if (frame != null) {
+                                                _onQrRendered(_uri);
+                                              }
+                                              return child;
+                                            },
+                                            errorBuilder: (_, _, _) =>
+                                                const Center(
+                                                  child: Text(
+                                                    'Không tải được ảnh QR.',
+                                                    textAlign: TextAlign.center,
+                                                  ),
+                                                ),
+                                          ),
+                                        ),
+                                      const SizedBox(height: 20),
+                                      Text(
+                                        _displayName.toUpperCase(),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 18,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    SelectableText(
-                                      _walletCode,
-                                      style: const TextStyle(fontSize: 18),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextButton.icon(
-                                      onPressed: _walletCode.isEmpty
-                                          ? null
-                                          : () => _copyToClipboard(_walletCode),
-                                      icon: const Icon(Icons.copy),
-                                      label: const Text('Sao chép mã ví'),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'QR chỉ chứa walletCode công khai. Tên người nhận được backend resolve lại khi người gửi quét mã.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.grey),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      SelectableText(
+                                        _walletCode,
+                                        style: const TextStyle(fontSize: 18),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _walletCode.isEmpty
+                                  ? null
+                                  : () => _copyToClipboard(_walletCode),
+                              icon: const Icon(Icons.copy),
+                              label: const Text('Sao chép mã ví'),
+                            ),
                             const SizedBox(height: 16),
-                            FilledButton.icon(
-                              onPressed: _uri.isEmpty || _sharing
+                            ImageExportActions(
+                              showSave:
+                                  !kIsWeb &&
+                                  (defaultTargetPlatform ==
+                                          TargetPlatform.android ||
+                                      defaultTargetPlatform ==
+                                          TargetPlatform.iOS),
+                              onSave:
+                                  _saving ||
+                                      _sharing ||
+                                      _readyUri != _uri ||
+                                      _uri.isEmpty
+                                  ? null
+                                  : _saveQr,
+                              saveLabel: _saving ? 'Đang lưu…' : 'Lưu QR',
+                              onShare: _uri.isEmpty || _sharing || _saving
                                   ? null
                                   : _shareQr,
-                              icon: const Icon(Icons.share_outlined),
-                              label: Text(
-                                _sharing
-                                    ? 'Đang chuẩn bị ảnh…'
-                                    : 'Chia sẻ mã QR',
-                              ),
+                              shareLabel: _sharing
+                                  ? 'Đang chuẩn bị…'
+                                  : 'Chia sẻ mã QR',
                             ),
                           ],
                         ),

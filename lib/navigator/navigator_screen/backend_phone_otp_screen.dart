@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/auth_app_bar.dart';
 import 'dart:async';
 
 import 'package:app_do_an/core/app_services.dart';
@@ -197,11 +198,7 @@ class _BackendPhoneOtpScreenState extends State<BackendPhoneOtpScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Xác minh số điện thoại'),
-          centerTitle: true,
-        ),
+        appBar: authAppBar(context, title: 'Xác minh số điện thoại'),
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

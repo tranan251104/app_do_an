@@ -115,6 +115,7 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
                       leading: const Icon(Icons.account_box_outlined),
                       title: const Text('Hồ sơ cá nhân'),
                       subtitle: const Text('Thông tin và xác thực'),
+                      titleAlignment: ListTileTitleAlignment.center,
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () async {
                         await Navigator.push(
@@ -132,6 +133,7 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
                       leading: const Icon(Icons.lock_outline),
                       title: const Text('Đổi mật khẩu'),
                       subtitle: const Text('Cập nhật bảo mật tài khoản'),
+                      titleAlignment: ListTileTitleAlignment.center,
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.push(
                         context,
@@ -146,6 +148,7 @@ class _ProfileTabbarState extends State<ProfileTabbar> {
                       subtitle: const Text(
                         'Kích hoạt, kiểm tra hoặc thu hồi thiết bị',
                       ),
+                      titleAlignment: ListTileTitleAlignment.center,
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.push(
                         context,

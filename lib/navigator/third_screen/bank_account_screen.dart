@@ -178,6 +178,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
               subtitle: const Text(
                 'Chọn ngân hàng, nhập số tài khoản và tên người nhận',
               ),
+              titleAlignment: ListTileTitleAlignment.center,
               trailing: const Icon(Icons.chevron_right),
               onTap: _openNewRecipient,
             ),

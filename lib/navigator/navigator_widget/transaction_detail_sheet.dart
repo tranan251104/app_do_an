@@ -17,7 +17,12 @@ Future<void> showTransactionDetailSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    clipBehavior: Clip.antiAlias,
     builder: (_) => _TransactionDetailSheet(
       transactionId: transactionId,
       initialData: initialData,
@@ -130,28 +135,63 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
       top: false,
       child: FractionallySizedBox(
         heightFactor: 0.84,
-        child: Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              SizedBox(
-                height: kToolbarHeight,
-                child: AppBar(
-                  primary: false,
-                  automaticallyImplyLeading: false,
-                  title: const Text('Chi tiết giao dịch'),
-                  actions: const [CloseButton()],
+        child: Column(
+          children: [
+            Expanded(
+              child: data == null ? _buildLoadingOrError() : _buildContent(data),
+            ),
+            _buildActions(data),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActions(Map<String, dynamic>? data) {
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                style: style,
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Đóng'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: style,
+                onPressed: data == null || _loading || _error != null
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => TransactionReceiptScreen(
+                            data: {...data, 'id': widget.transactionId},
+                          ),
+                        ),
+                      ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Xem chi tiết biên lai', maxLines: 1),
                 ),
               ),
-              Expanded(
-                child: data == null
-                    ? _buildLoadingOrError()
-                    : _buildContent(data),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -199,7 +239,7 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
     final effectiveTime = completedAt ?? createdAt;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -320,25 +360,6 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
               style: const TextStyle(color: Colors.red, fontSize: 12),
             ),
           ],
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _loading || _error != null
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => TransactionReceiptScreen(
-                        data: {...data, 'id': widget.transactionId},
-                      ),
-                    ),
-                  ),
-            icon: const Icon(Icons.receipt_long),
-            label: const Text('Xem và chia sẻ biên lai'),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Đóng'),
-          ),
         ],
       ),
     );
@@ -387,9 +408,13 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
                   context,
                 ).showSnackBar(const SnackBar(content: Text('Đã sao chép')));
               },
-              child: const Padding(
-                padding: EdgeInsets.all(2),
-                child: Icon(Icons.copy, size: 17, color: Colors.purple),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  Icons.copy,
+                  size: 17,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
           ],

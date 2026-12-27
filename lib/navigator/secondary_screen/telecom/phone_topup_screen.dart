@@ -1,6 +1,9 @@
+import 'package:app_do_an/navigator/service/app_data.dart';
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
 import 'package:app_do_an/navigator/navigator_widget/wallet_balance_card.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/navigator/model/payment_account.dart';
 import 'package:app_do_an/navigator/fourth_screen/transfer_money_form_screen.dart';
@@ -113,12 +116,8 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                     controller: _amountController,
                     keyboardType: TextInputType.number,
                     inputFormatters: const [VndInputFormatter()],
-                    decoration: InputDecoration(
-                      hintText: "Nhập số tiền (VNĐ)",
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                    style: vndFieldStyle,
+                    decoration: vndDecoration(context, 'Nhập số tiền'),
                     onChanged: (value) {
                       setState(() {
                         _selectedAmount = null;
@@ -132,25 +131,13 @@ class _PhoneTopupScreenState extends State<PhoneTopupScreen> {
                     style: const TextStyle(color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _provider,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Nhà mạng (tùy chọn)',
-                      border: OutlineInputBorder(),
+                  ProviderDropdown(
+                    label: 'Nhà mạng (tùy chọn)',
+                    value: _provider,
+                    providers: AppData.phoneCards.map(
+                      (card) => card['brand'] as String,
                     ),
-                    items: [
-                      for (final provider in const [
-                        'Viettel',
-                        'MobiFone',
-                        'VinaPhone',
-                      ])
-                        DropdownMenuItem(
-                          value: provider,
-                          child: Text(provider),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _provider = value),
+                    onSelected: (value) => setState(() => _provider = value),
                   ),
                 ],
               ),

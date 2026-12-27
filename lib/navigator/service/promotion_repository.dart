@@ -18,7 +18,14 @@ class BackendPromotionRepository implements PromotionRepository {
 
       return Promotion(
         id: row['id'] as String,
-        iconKey: _iconKey(category),
+        iconKey: switch (row['code']) {
+          'ANPAY_DEMO_PERCENT' ||
+          'ANPAY_DEMO_FIXED' ||
+          'ANPAY_DEMO_CASHBACK' ||
+          'WELCOME10' ||
+          'DATA5' => 'anpay',
+          _ => _iconKey(category),
+        },
         brand: row['title'] as String,
         description: row['description'] as String? ?? '',
         note: '',

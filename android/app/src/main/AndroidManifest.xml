@@ -2,6 +2,7 @@
 
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- Quyền hiển thị thông báo cho Android 13 trở lên -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 

@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/logging/app_logger.dart';
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 
@@ -87,24 +88,11 @@ class _GenericBillScreenState extends State<GenericBillScreen> {
             const SizedBox(height: 6),
             Text(widget.title, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 20),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedProvider,
-              isExpanded: true,
-              items: [
-                for (final provider in widget.providers)
-                  DropdownMenuItem(
-                    value: provider,
-                    child: Text(provider, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _selectedProvider = value),
-              decoration: InputDecoration(
-                labelText: 'Nhà cung cấp',
-                filled: true,
-                fillColor: colors.surfaceContainerLowest,
-                border: border,
-                enabledBorder: border,
-              ),
+            ProviderDropdown(
+              label: 'Nhà cung cấp',
+              value: _selectedProvider,
+              providers: widget.providers,
+              onSelected: (value) => setState(() => _selectedProvider = value),
             ),
             const SizedBox(height: 14),
             TextField(

@@ -355,6 +355,7 @@ class _TransactionStatisticsScreenState
                       subtitle: Text(
                         '${group.value.length} giao dịch · ${_money.format(group.value.fold<double>(0, (sum, tx) => sum + TransactionSummary.amount(tx)))}',
                       ),
+                      titleAlignment: ListTileTitleAlignment.center,
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _openGroup(group.key, group.value),
                     ),

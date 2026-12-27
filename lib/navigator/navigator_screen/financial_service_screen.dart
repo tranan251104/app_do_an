@@ -1,4 +1,5 @@
 import 'package:app_do_an/core/vnd_input.dart';
+import 'package:app_do_an/navigator/navigator_widget/vnd_field.dart';
 import 'package:app_do_an/navigator/navigator_widget/anpay_search_field.dart';
 import 'package:app_do_an/features/payment/presentation/demo_utility_checkout_screen.dart';
 import 'package:app_do_an/core/logging/app_logger.dart';
@@ -730,9 +731,24 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        Text(
-                          product.provider,
-                          style: TextStyle(color: colors.primary, fontSize: 12),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 16,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                product.provider,
+                                style: TextStyle(
+                                  color: colors.primary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -899,11 +915,8 @@ class _FinancialServiceScreenState extends State<FinancialServiceScreen> {
                     initialValue: formatVndInput(product.amount),
                     keyboardType: TextInputType.number,
                     inputFormatters: const [VndInputFormatter()],
-                    decoration: const InputDecoration(
-                      labelText: 'Số tiền muốn vay',
-                      suffixText: 'đ',
-                      border: OutlineInputBorder(),
-                    ),
+                    style: vndFieldStyle,
+                    decoration: vndDecoration(context, 'Số tiền muốn vay'),
                     validator: (value) {
                       final amount =
                           int.tryParse(

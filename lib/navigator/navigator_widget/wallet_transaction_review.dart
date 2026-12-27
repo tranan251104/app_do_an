@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/provider_logo.dart';
 import 'package:flutter/material.dart';
 
 class WalletTransactionReview extends StatelessWidget {
@@ -75,6 +76,7 @@ class WalletTransactionDetails extends StatelessWidget {
           for (final (index, (label, value)) in details.indexed) ...[
             if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
             ListTile(
+              leading: label == 'Nhà cung cấp' ? ProviderLogo(value) : null,
               title: Text(label, style: theme.textTheme.labelMedium),
               subtitle: Text(value, style: theme.textTheme.titleSmall),
             ),

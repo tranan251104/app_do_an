@@ -1,3 +1,4 @@
+import 'package:app_do_an/navigator/navigator_widget/transaction_action_row.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../navigator/navigator_widget/wallet_transaction_review.dart';
@@ -213,13 +214,14 @@ class _LuckyMoneyDetailScreenState extends State<LuckyMoneyDetailScreen> {
                       if (e.otpExpiresAt case final date?)
                         Text('Xác thực hết hạn: ${luckyDate(date)}'),
                       const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _act('confirm'),
-                        child: Text(_busy ? 'Đang xác nhận…' : 'Gửi lì xì'),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : () => _act('resend'),
-                        child: const Text('Làm mới xác thực'),
+                      TransactionActionRow(
+                        secondaryLabel: 'Làm mới xác thực',
+                        onSecondary: _busy ? null : () => _act('resend'),
+                        onPrimary: _busy ? null : () => _act('confirm'),
+                        primary: Text(
+                          _busy ? 'Đang xác nhận…' : 'Gửi lì xì',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ],
                     if (e.canOpen) ...[
